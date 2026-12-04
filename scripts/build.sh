@@ -123,6 +123,21 @@ find "${BUILD_DIR}" -maxdepth 1 -name "*.changes" -exec mv {} "${OUTPUT_DIR}/" \
 log_info "Packages written to ${OUTPUT_DIR}/"
 ls -lh "${OUTPUT_DIR}/"*.deb
 
+# Optional companion-module build, bound to this exact completed kernel tree.
+# Disabled by default; emits a separate provenance bundle and never installs it.
+if [[ "${NVDRIVER_BUILD:-0}" == "1" ]]; then
+  case "${ARCH}" in
+    amd64|i386) NVDRIVER_ARCH="x86" ;;
+    arm64) NVDRIVER_ARCH="arm64" ;;
+    *) log_error "nvdriver companion build does not support ARCH=${ARCH}; kernel packages remain available"; exit 1 ;;
+  esac
+  KERNEL_SOURCES="${SRC_DIR}" \
+  KERNEL_OUTPUT="${SRC_DIR}" \
+  KERNEL_ARCH="${NVDRIVER_ARCH}" \
+  NVDRIVER_ARTIFACT_DIR="${OUTPUT_DIR}/nvdriver" \
+    bash "${SCRIPT_DIR}/build-nvdriver.sh"
+fi
+
 # ── step 6: OCI image ─────────────────────────────────────────────────────────
 if [[ "${SKIP_OCI}" == "0" ]]; then
   log_step "6/6" "Building OCI image"
