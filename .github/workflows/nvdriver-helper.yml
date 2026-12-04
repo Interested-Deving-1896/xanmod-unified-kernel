@@ -6,6 +6,7 @@ on:
       - "scripts/build-nvdriver.sh"
       - "integrations/nvdriver/**"
       - "docs/NVIDIA_DRIVER.md"
+      - "scripts/build.sh"
       - ".github/workflows/nvdriver-helper.yml"
 
 permissions:
@@ -37,5 +38,11 @@ jobs:
           fi
           grep -F "Set KERNEL_SOURCES to the kernel source/header tree" error.log
 
+      - name: Check build orchestration and artifact contract
+        run: |
+          bash -n scripts/build.sh
+          grep -F 'NVDRIVER_BUILD:-0' scripts/build.sh
+          grep -F 'nvdriver-manifest.json' scripts/build-nvdriver.sh
+          grep -F 'SHA256SUMS' scripts/build-nvdriver.sh
       - name: Verify explicit build entry point
         run: make -f integrations/nvdriver/Makefile -n nvdriver-build
