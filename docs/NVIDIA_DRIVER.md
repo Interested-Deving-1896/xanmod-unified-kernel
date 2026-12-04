@@ -1,20 +1,21 @@
-# Optional nvdriver companion-module build
+The XanMod provider exposes an optional companion-module build for [nvdriver](https://github.com/Interested-Deving-1896/nvdriver).
 
-This provider can build [nvdriver](https://github.com/Interested-Deving-1896/nvdriver) against a completed XanMod kernel build. The driver remains a separate optional artifact; it is not merged into kernel source or installed by this integration.
+## Automatic opt-in after a kernel build
 
-Run from the repository root:
+Set `NVDRIVER_BUILD=1` when invoking the normal build script:
 
 ```bash
-KERNEL_SOURCES=/path/to/linux-source \
-KERNEL_OUTPUT=/path/to/linux-build \
-KERNEL_ARCH=x86 \
-make -f integrations/nvdriver/Makefile nvdriver-build
+NVDRIVER_BUILD=1 DISTRO=debian ARCH=amd64 bash scripts/build.sh
 ```
 
-Use `KERNEL_ARCH=arm64` for ARM64. Both paths must refer to the exact source and output from the kernel build being targeted. The output must contain `.config` and `Module.symvers`.
+The companion build runs only after the kernel package build has completed. It uses the exact in-tree build directory (`build/<distro>/<arch>/src`) as both kernel source and output, and maps `amd64`/`i386` to kernel `x86` and `arm64` to `arm64`. Other architectures fail closed for this optional step. The kernel packages are produced first and are not modified by the companion build.
 
-The build pins nvdriver by default to commit `5879d3b33b13a10df22b403927027ca7c19111af`. Set `NVDRIVER_REF` to another reviewed full 40-character commit SHA to override it. `NVDRIVER_DIR` controls the cache location.
+The source defaults to pinned commit `5879d3b33b13a10df22b403927027ca7c19111af`; overrides require a full 40-character SHA. The helper requires `.config` and `Module.symvers` from that exact build.
 
-The target invokes only nvdriver's `modules` target. It does not package, install, register DKMS, update initramfs, sign, load, unload, or select a driver. A successful compile does not prove module-load, GPU-functionality, or hardware compatibility.
+## Artifacts and qualification
 
-This repository remains the tertiary kernel provider. LiqXanMod owns shared orchestration and provider priority; this local adapter only consumes a completed XanMod kernel build output. The existing kernel packaging and installation paths are unchanged.
+The companion build emits a separate tar.gz bundle under `output/<distro>/<arch>/nvdriver/<kernel-release>/<kernel-arch>/`, containing `.ko` files, `nvdriver-manifest.json`, and `SHA256SUMS`. The manifest records source commit, kernel release/architecture, config and `Module.symvers` hashes, module hashes, and qualification states. Compile is marked built; load, functional, and hardware qualification remain explicitly not tested.
+
+## Safety
+
+This does not install, sign, load, unload, register DKMS, modify initramfs or boot configuration, or replace another driver. A successful compile is not proof of working GPU support.
