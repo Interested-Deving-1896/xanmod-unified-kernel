@@ -1,1 +1,4 @@
-# Optional, standalone nvdriver provider adapter. No install or load target.\n.PHONY: nvdriver-build\nnvdriver-build:\n\tbash scripts/build-nvdriver.sh\n
+# Optional, standalone nvdriver provider adapter. No install or load target.
+.PHONY: nvdriver-build
+nvdriver-build:
+	bash scripts/build-nvdriver.sh
