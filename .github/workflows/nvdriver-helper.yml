@@ -9,6 +9,9 @@ on:
       - "docs/NVIDIA_DRIVER.md"
       - "scripts/build.sh"
       - "scripts/fetch-base.sh"
+      - "scripts/lib/xanmod-branch.sh"
+      - "tests/xanmod-branch-fixture.sh"
+      - "scripts/fetch-patches.sh"
       - ".github/workflows/nvdriver-helper.yml"
       - ".github/workflows/build.yml"
 
@@ -45,6 +48,8 @@ jobs:
         run: |
           bash -n scripts/build.sh
           bash -n scripts/fetch-base.sh
+          bash -n scripts/lib/xanmod-branch.sh
+          bash -n scripts/fetch-patches.sh
           grep -F 'NVDRIVER_BUILD:-0' scripts/build.sh
           grep -F "default: 'main'" .github/workflows/build.yml
           grep -F "nvdriver_build:" .github/workflows/build.yml
@@ -52,6 +57,8 @@ jobs:
           grep -F 'tarball_version="${major_minor}"' scripts/fetch-base.sh
           grep -F 'nvdriver-manifest.json' scripts/build-nvdriver.sh
           grep -F 'SHA256SUMS' scripts/build-nvdriver.sh
+      - name: Exercise symbolic XanMod branch resolver
+        run: bash tests/xanmod-branch-fixture.sh
       - name: Exercise hermetic artifact build and manifest
         run: bash tests/nvdriver-helper-fixture.sh
       - name: Verify explicit build entry point
