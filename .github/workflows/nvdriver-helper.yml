@@ -49,11 +49,14 @@ jobs:
           bash -n scripts/build.sh
           bash -n scripts/fetch-base.sh
           bash -n scripts/lib/xanmod-branch.sh
+          bash -n tests/xanmod-branch-fixture.sh
           bash -n scripts/fetch-patches.sh
           grep -F 'NVDRIVER_BUILD:-0' scripts/build.sh
-          grep -F "default: 'main'" .github/workflows/build.yml
+          grep -F "default: 'MAIN'" .github/workflows/build.yml
           grep -F "nvdriver_build:" .github/workflows/build.yml
           grep -F "NVDRIVER_BUILD:" .github/workflows/build.yml
+          grep -F 'XANMOD_BRANCH:-MAIN' scripts/build.sh
+          grep -F 'resolve_xanmod_branch' scripts/fetch-patches.sh
           grep -F 'tarball_version="${major_minor}"' scripts/fetch-base.sh
           grep -F 'nvdriver-manifest.json' scripts/build-nvdriver.sh
           grep -F 'SHA256SUMS' scripts/build-nvdriver.sh
