@@ -8,6 +8,7 @@ on:
       - "integrations/nvdriver/**"
       - "docs/NVIDIA_DRIVER.md"
       - "scripts/build.sh"
+      - "scripts/fetch-base.sh"
       - ".github/workflows/nvdriver-helper.yml"
       - ".github/workflows/build.yml"
 
@@ -43,10 +44,12 @@ jobs:
       - name: Check build orchestration and artifact contract
         run: |
           bash -n scripts/build.sh
+          bash -n scripts/fetch-base.sh
           grep -F 'NVDRIVER_BUILD:-0' scripts/build.sh
           grep -F "default: 'main'" .github/workflows/build.yml
           grep -F "nvdriver_build:" .github/workflows/build.yml
           grep -F "NVDRIVER_BUILD:" .github/workflows/build.yml
+          grep -F 'tarball_version="${major_minor}"' scripts/fetch-base.sh
           grep -F 'nvdriver-manifest.json' scripts/build-nvdriver.sh
           grep -F 'SHA256SUMS' scripts/build-nvdriver.sh
       - name: Exercise hermetic artifact build and manifest
