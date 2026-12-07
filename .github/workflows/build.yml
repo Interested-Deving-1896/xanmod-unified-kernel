@@ -26,7 +26,7 @@ on:
       xanmod_branch:
         description: 'XanMod upstream branch'
         required: false
-        default: 'main'
+        default: 'MAIN'
         type: string
       nvdriver_build:
         description: 'Build optional nvdriver modules against the completed kernel tree'
@@ -67,7 +67,7 @@ jobs:
         env:
           DISTRO: ${{ matrix.distro }}
           ARCH: ${{ matrix.arch }}
-          XANMOD_BRANCH: ${{ inputs.xanmod_branch || 'main' }}
+          XANMOD_BRANCH: ${{ inputs.xanmod_branch || 'MAIN' }}
           NVDRIVER_BUILD: ${{ inputs.nvdriver_build && '1' || '0' }}
           SKIP_OCI: '1'
           SKIP_RELEASE: '1'
