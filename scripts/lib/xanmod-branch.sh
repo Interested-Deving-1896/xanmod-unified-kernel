@@ -10,7 +10,7 @@ XANMOD_BRANCH_API_URL="${XANMOD_BRANCH_API_URL:-https://gitlab.com/api/v4/projec
 resolve_xanmod_branch() {
   local requested="${1:-MAIN}"
   local lane="${requested^^}"
-  local response branch_rows selected override_name
+  local response branch_rows selected override_name override
 
   case "$lane" in
     MAIN|EDGE|LTS|RT) ;;
@@ -48,7 +48,7 @@ if not isinstance(data, list):
     raise SystemExit("GitLab branch response is not a JSON array")
 for item in data:
     if isinstance(item, dict) and isinstance(item.get("name"), str):
-        print(item["name"] + "\\t" + str(item.get("default", False)).lower())
+        print(item["name"] + "\t" + str(item.get("default", False)).lower())
 ')"
 
   [[ -n "$branch_rows" ]] || {
@@ -58,7 +58,7 @@ for item in data:
 
   case "$lane" in
     MAIN)
-      selected="$(printf '%s\n' "$branch_rows" | awk -F '\\t' '$2 == "true" { print $1 }')"
+      selected="$(printf '%s\n' "$branch_rows" | awk -F '\t' '$2 == "true" { print $1 }')"
       [[ "$(printf '%s\n' "$selected" | sed '/^$/d' | wc -l)" -eq 1 ]] || {
         printf 'ERROR: GitLab must identify exactly one default XanMod branch for MAIN\n' >&2
         return 2
