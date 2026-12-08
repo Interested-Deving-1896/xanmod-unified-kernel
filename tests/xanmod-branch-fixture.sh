@@ -20,7 +20,7 @@ if resolve_xanmod_branch EDGE >/dev/null 2>&1; then
   echo "Unmapped EDGE lane unexpectedly guessed a branch" >&2
   exit 1
 fi
-if XANMOD_LTS_BRANCH=7.2 resolve_xanmod_branch LTS >/dev/null 2>&1; then
+if XANMOD_LTS_BRANCH=6.17 resolve_xanmod_branch LTS >/dev/null 2>&1; then
   echo "Invalid lane override unexpectedly accepted" >&2
   exit 1
 fi
