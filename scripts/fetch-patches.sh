@@ -15,13 +15,18 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 source "${SCRIPT_DIR}/lib/log.sh"
 
-XANMOD_BRANCH="${XANMOD_BRANCH:-main}"
+XANMOD_BRANCH="${XANMOD_BRANCH:-MAIN}"
 XANMOD_REPO="${XANMOD_REPO:-https://gitlab.com/xanmod/linux.git}"
 XANMOD_REPO_FB="${XANMOD_REPO_FB:-https://github.com/xanmod/linux.git}"
 
 CACHE_DIR="${CACHE_DIR:-${REPO_ROOT}/.cache}"
 XANMOD_CACHE="${CACHE_DIR}/xanmod-linux"
 PATCHES_DIR="${PATCHES_DIR:-${REPO_ROOT}/patches}"
+
+# Resolve MAIN/EDGE/LTS/RT to an actual versioned upstream branch.
+# shellcheck source=lib/xanmod-branch.sh
+source "${SCRIPT_DIR}/lib/xanmod-branch.sh"
+XANMOD_BRANCH="$(resolve_xanmod_branch "${XANMOD_BRANCH}")"
 
 mkdir -p "${CACHE_DIR}" "${PATCHES_DIR}"
 

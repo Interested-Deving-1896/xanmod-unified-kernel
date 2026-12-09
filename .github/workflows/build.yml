@@ -24,10 +24,16 @@ on:
         type: choice
         options: [amd64, arm64, armhf, riscv64, s390x, armel, ppc64el, mips64el, loong64, i686]
       xanmod_branch:
-        description: 'XanMod branch'
+        description: 'XanMod upstream branch'
         required: false
-        default: 'master'  # Changed from 'main' to 'master'
-        
+        default: 'MAIN'
+        type: string
+      nvdriver_build:
+        description: 'Build optional nvdriver modules against the completed kernel tree'
+        required: false
+        default: false
+        type: boolean
+
 env:
   GITHUB_ORG: Interested-Deving-1896
 
@@ -61,7 +67,8 @@ jobs:
         env:
           DISTRO: ${{ matrix.distro }}
           ARCH: ${{ matrix.arch }}
-          XANMOD_BRANCH: ${{ inputs.xanmod_branch || 'master' }}  # Changed from 'main' to 'master'
+          XANMOD_BRANCH: ${{ inputs.xanmod_branch || 'MAIN' }}
+          NVDRIVER_BUILD: ${{ inputs.nvdriver_build && '1' || '0' }}
           SKIP_OCI: '1'
           SKIP_RELEASE: '1'
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -71,7 +78,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kernel-debs-${{ matrix.distro }}-${{ matrix.arch }}
-          path: output/${{ matrix.distro }}/${{ matrix.arch }}/*.deb
+          path: |
+            output/${{ matrix.distro }}/${{ matrix.arch }}/*.deb
+            output/${{ matrix.distro }}/${{ matrix.arch }}/nvdriver/**/*.tar.gz
           retention-days: 7
 
   build-manual:
@@ -94,7 +103,8 @@ jobs:
         env:
           DISTRO: ${{ inputs.distro }}
           ARCH: ${{ inputs.arch }}
-          XANMOD_BRANCH: ${{ inputs.xanmod_branch || 'master' }}  # Changed from 'main' to 'master'
+          XANMOD_BRANCH: ${{ inputs.xanmod_branch || 'main' }}
+          NVDRIVER_BUILD: ${{ inputs.nvdriver_build && '1' || '0' }}
           SKIP_OCI: '1'
           SKIP_RELEASE: '1'
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -104,5 +114,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kernel-debs-${{ inputs.distro }}-${{ inputs.arch }}
-          path: output/${{ inputs.distro }}/${{ inputs.arch }}/*.deb
+          path: |
+            output/${{ inputs.distro }}/${{ inputs.arch }}/*.deb
+            output/${{ inputs.distro }}/${{ inputs.arch }}/nvdriver/**/*.tar.gz
           retention-days: 14
