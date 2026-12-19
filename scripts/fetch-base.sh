@@ -4,7 +4,7 @@
 # Checks whether a {distro}-{arch}-kernel-base repo exists and has content.
 # If populated, clones it as the source tree (preferred path).
 # If not yet populated, falls back to fetching a vanilla kernel tarball
-# matching the XanMod target version.
+# matching the exact version recorded by fetch-patches.sh.
 #
 # The base repo readiness check: looks for a sentinel file "READY" at repo root.
 
@@ -17,7 +17,7 @@ source "${SCRIPT_DIR}/lib/log.sh"
 
 DISTRO="${DISTRO:-debian}"
 ARCH="${ARCH:-amd64}"
-XANMOD_BRANCH="${XANMOD_BRANCH:-main}"
+XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"
 GITHUB_ORG="${GITHUB_ORG:-Interested-Deving-1896}"
 GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
 
@@ -30,10 +30,8 @@ BASE_REPO_URL="https://github.com/${GITHUB_ORG}/${BASE_REPO_NAME}.git"
 
 mkdir -p "${BUILD_DIR}" "${CACHE_DIR}"
 
-# ── check base repo readiness ─────────────────────────────────────────────────
 check_base_repo_ready() {
   local url="$1"
-  # Use gh API to check for READY sentinel file (avoids full clone for readiness check)
   if [[ -n "${GH_TOKEN}" ]]; then
     local api_url="https://api.github.com/repos/${GITHUB_ORG}/${BASE_REPO_NAME}/contents/READY"
     local http_code
@@ -43,18 +41,14 @@ check_base_repo_ready() {
       "${api_url}")"
     [[ "${http_code}" == "200" ]]
   else
-    # Without token, try a shallow clone and check
     git ls-remote --exit-code "${url}" HEAD &>/dev/null
   fi
 }
 
-# ── clone base repo ───────────────────────────────────────────────────────────
 clone_base_repo() {
   local url="$1"
   local dest="$2"
-
   if [[ -n "${GH_TOKEN}" ]]; then
-    # Inject token into URL for authenticated clone
     local auth_url="${url/https:\/\//https:\/\/${GH_TOKEN}@}"
     git clone --depth=1 "${auth_url}" "${dest}"
   else
@@ -62,26 +56,24 @@ clone_base_repo() {
   fi
 }
 
-# ── fallback: fetch vanilla kernel tarball ────────────────────────────────────
 fetch_vanilla_fallback() {
   local dest="$1"
-
-  # Read target version from XanMod VERSION file if available
   local version_file="${REPO_ROOT}/patches/VERSION"
-  if [[ -f "${version_file}" ]]; then
-    KERNEL_VERSION="$(grep kernel_version "${version_file}" | cut -d= -f2)"
-  else
-    # Default to a known-good version; will be overridden by fetch-patches
-    KERNEL_VERSION="${KERNEL_VERSION:-6.12.0}"
+  if [[ ! -f "${version_file}" ]]; then
+    die "Missing ${version_file}; run fetch-patches.sh before resolving the vanilla base"
   fi
 
-  local major_minor="${KERNEL_VERSION%.*}"
-  local major="${KERNEL_VERSION%%.*}"
-  local tarball_url="https://cdn.kernel.org/pub/linux/kernel/v${major}.x/linux-${KERNEL_VERSION}.tar.xz"
-  local tarball_cache="${CACHE_DIR}/linux-${KERNEL_VERSION}.tar.xz"
+  local kernel_version
+  kernel_version="$(awk -F= '$1 == "kernel_version" { print $2; exit }' "${version_file}")"
+  if [[ ! "${kernel_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    die "Invalid or missing kernel_version in ${version_file}: ${kernel_version:-<empty>}"
+  fi
 
-  log_info "Fetching vanilla kernel ${KERNEL_VERSION} from kernel.org"
+  local major="${kernel_version%%.*}"
+  local tarball_url="https://cdn.kernel.org/pub/linux/kernel/v${major}.x/linux-${kernel_version}.tar.xz"
+  local tarball_cache="${CACHE_DIR}/linux-${kernel_version}.tar.xz"
 
+  log_info "Fetching vanilla kernel ${kernel_version} from kernel.org"
   if [[ ! -f "${tarball_cache}" ]]; then
     curl -fL --progress-bar "${tarball_url}" -o "${tarball_cache}" \
       || die "Failed to download ${tarball_url}"
@@ -94,16 +86,13 @@ fetch_vanilla_fallback() {
   tar -xf "${tarball_cache}" --strip-components=1 -C "${dest}"
 }
 
-# ── main ──────────────────────────────────────────────────────────────────────
 log_step "fetch-base" "Resolving source tree for ${DISTRO}/${ARCH}"
-
 if [[ -d "${SRC_DIR}/.git" ]] || [[ -f "${SRC_DIR}/Makefile" ]]; then
   log_info "Source tree already present at ${SRC_DIR} — skipping fetch"
   exit 0
 fi
 
 log_info "Checking base repo: ${BASE_REPO_NAME}"
-
 if check_base_repo_ready "${BASE_REPO_URL}"; then
   log_info "Base repo is ready — cloning ${BASE_REPO_URL}"
   clone_base_repo "${BASE_REPO_URL}" "${SRC_DIR}"
