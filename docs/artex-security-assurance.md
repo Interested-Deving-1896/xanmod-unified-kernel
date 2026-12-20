@@ -26,6 +26,15 @@ ARTEX completion status is not a kernel build pass. Missing, stale, partial,
 unverifiable, or mismatched evidence is indeterminate; confirmed policy failures
 are blocked. LKFM alone decides qualification.
 
+## LKFM envelope contract
+
+The shared transport contract is version 1.0.0 and is being introduced in
+[LKFM PR #30](https://github.com/Interested-Deving-1896/Linux-Kernel-Framework-Manager/pull/30)
+at `schemas/lkfm/artex-assessment-envelope.schema.json`. The XanMod adapter
+must additionally bind the resolved upstream branch, immutable source commit,
+vanilla base/tag, merge-base, patch/config digests, and target architecture.
+Transport eligibility is not a kernel qualification result.
+
 ## Safety and license
 
 Default to offline inventory, evidence validation, and dry-run planning. Any
