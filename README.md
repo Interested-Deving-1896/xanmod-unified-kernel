@@ -91,12 +91,7 @@ Secrets must be configured in the repository settings for workflows requiring au
 
 ### RISC-V 64-bit build status
 
-The self-hosted build workflow includes a manual `riscv64` target for native
-RISC-V 64-bit runners. It maps to kernel `ARCH=riscv` and reuses
-`configs/base/riscv64.config`. This target is experimental; successful
-compilation and package generation do not imply boot/runtime qualification.
-See [the self-hosted runner guide](docs/self-hosted-runner.md) before
-provisioning or dispatching a RISC-V build.
+The repository supports two manual RISC-V build paths: the hosted `Build` workflow cross-compiles with `gcc-riscv64-linux-gnu`, and the self-hosted workflow builds natively on a RISC-V 64-bit runner. Both map to kernel `ARCH=riscv` and use `configs/base/riscv64.config`. This target is experimental; successful compilation and package generation do not imply boot/runtime qualification. See [the self-hosted runner guide](docs/self-hosted-runner.md) before dispatching either path.
 
 ## Mirror chain
 

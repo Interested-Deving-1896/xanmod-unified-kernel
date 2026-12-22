@@ -139,3 +139,26 @@ qualified RISC-V virtual platform, including boot, storage, networking,
 initramfs, and distribution-specific package installation checks. XanMod's
 RISC-V patch/config compatibility remains experimental until those checks
 are documented.
+
+
+## RISC-V 64-bit cross-compilation workflow
+
+A hosted cross-compilation path is also available and is the preferred first
+CI validation route when a native RISC-V runner is not provisioned.
+
+1. Open **Actions → Build → Run workflow**.
+2. Select `debian`, `devuan`, or `ubuntu` as the target distribution.
+3. Select `riscv64` as the target architecture.
+4. Select the XanMod source branch and run the workflow.
+
+The workflow installs `gcc-riscv64-linux-gnu`. The build driver maps Debian
+architecture `riscv64` to kernel `ARCH=riscv` and
+`CROSS_COMPILE=riscv64-linux-gnu-`. When a distro-specific
+`configs/<distro>/config.riscv64` fragment is absent, it now loads the
+shared `configs/base/riscv64.config` fragment before the XanMod feature
+fragment.
+
+Cross-compilation can validate configuration resolution, patch application,
+compilation, and package generation. It does not validate bootability or
+hardware operation. Keep RISC-V experimental until native hardware or
+qualified virtual-platform boot and runtime checks have been completed.

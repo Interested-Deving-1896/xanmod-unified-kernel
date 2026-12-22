@@ -90,6 +90,10 @@ if [[ -f "${CONFIG_BASE}" ]]; then
 fi
 if [[ -f "${CONFIG_ARCH}" ]]; then
   cat "${CONFIG_ARCH}" >> .config
+elif [[ -f "${REPO_ROOT}/configs/base/${ARCH}.config" ]]; then
+  # Shared architecture base fragment (currently used by experimental riscv64).
+  log_info "Using shared architecture config: configs/base/${ARCH}.config"
+  cat "${REPO_ROOT}/configs/base/${ARCH}.config" >> .config
 fi
 if [[ -f "${CONFIG_XANMOD}" ]]; then
   cat "${CONFIG_XANMOD}" >> .config
