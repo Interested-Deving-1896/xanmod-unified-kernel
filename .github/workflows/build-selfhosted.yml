@@ -49,7 +49,7 @@ on:
 jobs:
   build:
     name: "XanMod ${{ inputs.branch || 'MAIN' }} ${{ inputs.arch || 'x86' }} ${{ inputs.profile || inputs.mlevel || 'v3' }}"
-        # Runners must be tagged with 'self-hosted' and one of 'x86-64', 'arm64', or 'riscv64'
+    # Runners must be tagged with 'self-hosted' and one of 'x86-64', 'arm64', or 'riscv64'
     if: github.repository == 'Interested-Deving-1896/xanmod-unified-kernel'
     runs-on:
       - self-hosted
@@ -100,6 +100,10 @@ jobs:
           NO_DEBUG: "1"
           DO_INSTALL: "0"
         run: |
+          if [[ "${KARCH}" == "riscv" && -n "${PROFILE}" ]]; then
+            echo "ERROR: RISC-V currently uses its experimental base config; select an empty profile." >&2
+            exit 1
+          fi
           if [[ -n "${PROFILE}" ]]; then
             ./build.sh --profile "${PROFILE}" --branch "${BRANCH}" --no-install
           else
