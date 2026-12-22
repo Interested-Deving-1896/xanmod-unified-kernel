@@ -34,6 +34,8 @@ env:
 jobs:
   build-tier1:
     name: Build ${{ matrix.distro }}/${{ matrix.arch }}
+    # Defer expensive distro/architecture matrix builds until a PR is ready for review.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
