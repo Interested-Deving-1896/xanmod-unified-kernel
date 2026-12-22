@@ -30,7 +30,8 @@ on:
 jobs:
   build:
     name: "XanMod ${{ matrix.branch }} x86-64-${{ matrix.mlevel }}"
-    if: github.repository == 'Interested-Deving-1896/xanmod-unified-kernel'
+    # Avoid spending the full x86 build matrix on draft PRs; run it once the PR is ready.
+    if: github.repository == 'Interested-Deving-1896/xanmod-unified-kernel' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
