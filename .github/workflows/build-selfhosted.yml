@@ -35,11 +35,11 @@ on:
         type: choice
         options: ['', desktop, server, rog, rt, steamdeck, arm64]
       arch:
-        description: 'Target architecture'
+        description: 'Target architecture (riscv64 requires a native RISC-V runner)'
         required: false
         default: 'x86'
         type: choice
-        options: [x86, arm64]
+        options: [x86, arm64, riscv64]
       upload_release:
         description: 'Upload packages to GitHub Release'
         required: false
@@ -49,11 +49,11 @@ on:
 jobs:
   build:
     name: "XanMod ${{ inputs.branch || 'MAIN' }} ${{ inputs.arch || 'x86' }} ${{ inputs.profile || inputs.mlevel || 'v3' }}"
-    # Runners must be tagged with 'self-hosted' and either 'x86-64' or 'arm64'
-    if: github.repository == 'OSPF1896/xanmod-unified-kernel'
+        # Runners must be tagged with 'self-hosted' and one of 'x86-64', 'arm64', or 'riscv64'
+    if: github.repository == 'Interested-Deving-1896/xanmod-unified-kernel'
     runs-on:
       - self-hosted
-      - ${{ inputs.arch == 'arm64' && 'arm64' || 'x86-64' }}
+      - ${{ inputs.arch == 'riscv64' && 'riscv64' || inputs.arch == 'arm64' && 'arm64' || 'x86-64' }}
 
     steps:
       - uses: jfrog-fastci/fastci@2c2686537a7647c727d20c955b26bb7ce6dea6d4 # ratchet:jfrog-fastci/fastci@v0
@@ -96,7 +96,7 @@ jobs:
           BRANCH: ${{ inputs.branch || 'MAIN' }}
           MLEVEL: ${{ inputs.mlevel || 'v3' }}
           PROFILE: ${{ inputs.profile || '' }}
-          KARCH: ${{ inputs.arch || 'x86' }}
+          KARCH: ${{ inputs.arch == 'riscv64' && 'riscv' || inputs.arch || 'x86' }}
           NO_DEBUG: "1"
           DO_INSTALL: "0"
         run: |
@@ -111,13 +111,13 @@ jobs:
           mkdir -p dist
           cd kernel/src
           if command -v dpkg &>/dev/null; then
-            make -j$(nproc) ARCH=${{ inputs.arch || 'x86' }} bindeb-pkg
+            make -j$(nproc) ARCH=${{ inputs.arch == 'riscv64' && 'riscv' || inputs.arch || 'x86' }} bindeb-pkg
             find ../.. -maxdepth 3 -name "*.deb" -exec cp {} ../../dist/ \;
           elif command -v pacman &>/dev/null; then
-            make -j$(nproc) ARCH=${{ inputs.arch || 'x86' }} pacman-pkg
+            make -j$(nproc) ARCH=${{ inputs.arch == 'riscv64' && 'riscv' || inputs.arch || 'x86' }} pacman-pkg
             find ../.. -maxdepth 3 -name "*.pkg.tar.zst" -exec cp {} ../../dist/ \;
           elif command -v rpm &>/dev/null; then
-            make -j$(nproc) ARCH=${{ inputs.arch || 'x86' }} rpm-pkg
+            make -j$(nproc) ARCH=${{ inputs.arch == 'riscv64' && 'riscv' || inputs.arch || 'x86' }} rpm-pkg
             find ~/rpmbuild/RPMS -name "*.rpm" -exec cp {} ../../dist/ \;
           fi
 
