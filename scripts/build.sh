@@ -65,12 +65,21 @@ else
   log_info "Skipping fetch-patches (SKIP_FETCH=1 and ${PATCHES_DIR} exists)"
 fi
 
+PATCH_BRANCH="$(sed -n 's/^xanmod_branch=//p' "${PATCHES_DIR}/VERSION" | head -n1)"
+if [[ -z "${PATCH_BRANCH}" ]]; then
+  die "Missing xanmod_branch in ${PATCHES_DIR}/VERSION"
+fi
+if [[ "${PATCH_BRANCH}" != "${XANMOD_BRANCH}" ]]; then
+  die "Patch metadata branch '${PATCH_BRANCH}' does not match requested branch '${XANMOD_BRANCH}'; refusing to reuse stale patch data"
+fi
+
 # ── step 2: fetch matching base source tree ──────────────────────────────────
 log_step "2/7" "Fetching matching distro kernel base"
 if [[ "${SKIP_FETCH}" == "0" ]] || [[ ! -d "${SRC_DIR}" ]]; then
   bash "${SCRIPT_DIR}/fetch-base.sh"
 else
   log_info "Skipping fetch-base (SKIP_FETCH=1 and ${SRC_DIR} exists)"
+  bash "${SCRIPT_DIR}/fetch-base.sh"
 fi
 
 # ── step 3: apply patches ─────────────────────────────────────────────────────
