@@ -57,21 +57,21 @@ fi
 log_info "Extracting kernel version"
 cd "${XANMOD_CACHE}"
 
-KERNEL_VERSION_MAJOR="$(grep -m1 '^VERSION\s*=' Makefile | awk '{print $3}')"
-KERNEL_VERSION_MINOR="$(grep -m1 '^PATCHLEVEL\s*=' Makefile | awk '{print $3}')"
-KERNEL_VERSION_PATCH="$(grep -m1 '^SUBLEVEL\s*=' Makefile | awk '{print $3}')"
+KERNEL_VERSION_MAJOR="$(grep -m1 '^VERSION[[:space:]]*=' Makefile | awk '{print $3}')"
+KERNEL_VERSION_MINOR="$(grep -m1 '^PATCHLEVEL[[:space:]]*=' Makefile | awk '{print $3}')"
+KERNEL_VERSION_PATCH="$(grep -m1 '^SUBLEVEL[[:space:]]*=' Makefile | awk '{print $3}')"
+if [[ -z "${KERNEL_VERSION_MAJOR}" || -z "${KERNEL_VERSION_MINOR}" || -z "${KERNEL_VERSION_PATCH}" ]]; then
+  die "Unable to derive kernel version from XanMod branch '${XANMOD_BRANCH}'"
+fi
 KERNEL_VERSION="${KERNEL_VERSION_MAJOR}.${KERNEL_VERSION_MINOR}.${KERNEL_VERSION_PATCH}"
 
 # XanMod appends its own version suffix to EXTRAVERSION
-XANMOD_EXTRAVERSION="$(grep -m1 '^EXTRAVERSION\s*=' Makefile | awk '{print $3}' || echo "")"
-# Extract numeric XanMod version (e.g. "-xanmod1" → "1")
+XANMOD_EXTRAVERSION="$(grep -m1 '^EXTRAVERSION[[:space:]]*=' Makefile | awk '{print $3}' || true)"
 XANMOD_VERSION="$(echo "${XANMOD_EXTRAVERSION}" | grep -oP '(?<=xanmod)\d+' || echo "1")"
 
 log_info "Kernel version: ${KERNEL_VERSION}, XanMod version: ${XANMOD_VERSION}"
 
 # ── find vanilla base tag ─────────────────────────────────────────────────────
-# XanMod branches are based on vanilla kernel tags (v6.x.y or v6.x)
-# Try exact patch tag first, then minor-only tag
 BASE_TAG="v${KERNEL_VERSION}"
 if ! git tag -l "${BASE_TAG}" | grep -q .; then
   BASE_TAG="v${KERNEL_VERSION_MAJOR}.${KERNEL_VERSION_MINOR}"
@@ -79,17 +79,14 @@ fi
 
 if git tag -l "${BASE_TAG}" | grep -q .; then
   log_info "Found base tag: ${BASE_TAG}"
-  MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || git rev-parse "${BASE_TAG}")"
+  MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null)" \
+    || die "Unable to determine merge-base for ${BASE_TAG}; refusing to emit an incomplete patch series"
 else
-  # No tag available in shallow clone — use the oldest commit in the shallow history
-  log_warn "Base tag ${BASE_TAG} not in shallow clone — using oldest reachable commit"
-  MERGE_BASE="$(git log --oneline | tail -1 | awk '{print $1}')"
+  die "Base tag ${BASE_TAG} is absent from the shallow XanMod clone; refusing to use the shallow-history boundary as a false merge-base"
 fi
 
 # ── generate patch series ─────────────────────────────────────────────────────
 log_info "Generating patch series from ${MERGE_BASE:0:12} to HEAD"
-
-# Clear old patches
 rm -f "${PATCHES_DIR}"/*.patch
 
 PATCH_COUNT="$(git format-patch \
@@ -99,8 +96,10 @@ PATCH_COUNT="$(git format-patch \
   "${MERGE_BASE}..HEAD" | wc -l)"
 
 log_info "Generated ${PATCH_COUNT} patches in ${PATCHES_DIR}/"
+if [[ "${PATCH_COUNT}" -eq 0 ]]; then
+  die "Generated an empty XanMod patch series for branch '${XANMOD_BRANCH}'"
+fi
 
-# ── write VERSION metadata ───────────────────────────────────────────────────
 cat > "${PATCHES_DIR}/VERSION" << EOF
 xanmod_branch=${XANMOD_BRANCH}
 kernel_version=${KERNEL_VERSION}
