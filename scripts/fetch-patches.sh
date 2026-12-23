@@ -15,7 +15,7 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 source "${SCRIPT_DIR}/lib/log.sh"
 
-XANMOD_BRANCH="${XANMOD_BRANCH:-main}"
+XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"
 XANMOD_REPO="${XANMOD_REPO:-https://gitlab.com/xanmod/linux.git}"
 XANMOD_REPO_FB="${XANMOD_REPO_FB:-https://github.com/xanmod/linux.git}"
 
@@ -100,7 +100,7 @@ PATCH_COUNT="$(git format-patch \
 
 log_info "Generated ${PATCH_COUNT} patches in ${PATCHES_DIR}/"
 
-# ── write VERSION metadata ────────────────────────────────────────────────────
+# ── write VERSION metadata ───────────────────────────────────────────────────
 cat > "${PATCHES_DIR}/VERSION" << EOF
 xanmod_branch=${XANMOD_BRANCH}
 kernel_version=${KERNEL_VERSION}
