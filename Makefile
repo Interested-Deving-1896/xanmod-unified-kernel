@@ -14,7 +14,7 @@ SHELL := /bin/bash
 # ── defaults ──────────────────────────────────────────────────────────────────
 DISTRO         ?= debian
 ARCH           ?= amd64
-XANMOD_BRANCH  ?= main
+XANMOD_BRANCH  ?= 7.3
 XANMOD_REPO    ?= https://gitlab.com/xanmod/linux.git
 XANMOD_REPO_FB ?= https://github.com/xanmod/linux.git
 
@@ -50,7 +50,7 @@ release: ## Publish GitHub Release with .deb artifacts
 	@bash scripts/publish-release.sh
 
 .PHONY: fetch-base
-fetch-base: ## Fetch distro kernel base repo (source tree)
+fetch-base: fetch-patches ## Fetch a version-matched distro kernel base repo (source tree)
 	@bash scripts/fetch-base.sh
 
 .PHONY: fetch-patches
@@ -101,7 +101,7 @@ all-tier1: ## Build all Tier 1 arches (amd64, arm64) for all distros
 	@for distro in $(DISTROS); do \
 	  for arch in $(TIER1_ARCHES); do \
 	    echo "==> $$distro/$$arch"; \
-	    DISTRO=$$distro ARCH=$$arch bash scripts/build.sh || exit 1; \
+	    DISTRO=$$distro ARCH=$$arch XANMOD_BRANCH=$(XANMOD_BRANCH) bash scripts/build.sh || exit 1; \
 	  done; \
 	done
 
@@ -110,7 +110,7 @@ all-tier2: ## Build all Tier 2 arches (armhf, riscv64, s390x) for all distros
 	@for distro in $(DISTROS); do \
 	  for arch in $(TIER2_ARCHES); do \
 	    echo "==> $$distro/$$arch"; \
-	    DISTRO=$$distro ARCH=$$arch bash scripts/build.sh || exit 1; \
+	    DISTRO=$$distro ARCH=$$arch XANMOD_BRANCH=$(XANMOD_BRANCH) bash scripts/build.sh || exit 1; \
 	  done; \
 	done
 
@@ -119,7 +119,7 @@ all-tier3: ## Build all Tier 3 arches for all distros
 	@for distro in $(DISTROS); do \
 	  for arch in $(TIER3_ARCHES); do \
 	    echo "==> $$distro/$$arch"; \
-	    DISTRO=$$distro ARCH=$$arch bash scripts/build.sh || exit 1; \
+	    DISTRO=$$distro ARCH=$$arch XANMOD_BRANCH=$(XANMOD_BRANCH) bash scripts/build.sh || exit 1; \
 	  done; \
 	done
 
