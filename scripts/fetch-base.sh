@@ -3,8 +3,8 @@
 #
 # Checks whether a {distro}-{arch}-kernel-base repo exists and has content.
 # If populated, clones it as the source tree (preferred path).
-# If not yet populated, falls back to fetching a vanilla kernel tarball
-# matching the XanMod target version.
+# If not yet populated, falls back to a vanilla kernel tarball matching the
+# exact XanMod target version recorded by fetch-patches.sh.
 #
 # The base repo readiness check: looks for a sentinel file "READY" at repo root.
 
@@ -17,23 +17,57 @@ source "${SCRIPT_DIR}/lib/log.sh"
 
 DISTRO="${DISTRO:-debian}"
 ARCH="${ARCH:-amd64}"
-XANMOD_BRANCH="${XANMOD_BRANCH:-main}"
+XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"
 GITHUB_ORG="${GITHUB_ORG:-Interested-Deving-1896}"
 GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
 
 BUILD_DIR="${BUILD_DIR:-${REPO_ROOT}/build/${DISTRO}/${ARCH}}"
 SRC_DIR="${SRC_DIR:-${BUILD_DIR}/src}"
 CACHE_DIR="${CACHE_DIR:-${REPO_ROOT}/.cache}"
+VERSION_FILE="${REPO_ROOT}/patches/VERSION"
 
 BASE_REPO_NAME="${DISTRO}-${ARCH}-kernel-base"
 BASE_REPO_URL="https://github.com/${GITHUB_ORG}/${BASE_REPO_NAME}.git"
 
 mkdir -p "${BUILD_DIR}" "${CACHE_DIR}"
 
+expected_kernel_version() {
+  if [[ ! -f "${VERSION_FILE}" ]]; then
+    die "Missing ${VERSION_FILE}; run fetch-patches.sh before fetch-base.sh"
+  fi
+  local version
+  version="$(sed -n 's/^kernel_version=//p' "${VERSION_FILE}" | head -n1)"
+  [[ -n "${version}" ]] || die "No kernel_version recorded in ${VERSION_FILE}"
+  printf '%s\n' "${version}"
+}
+
+source_kernel_version() {
+  local makefile="$1/Makefile"
+  [[ -f "${makefile}" ]] || die "Kernel Makefile not found in $1"
+  awk -F= '
+    /^VERSION[[:space:]]*=/ { gsub(/[[:space:]]/, "", $2); v=$2 }
+    /^PATCHLEVEL[[:space:]]*=/ { gsub(/[[:space:]]/, "", $2); p=$2 }
+    /^SUBLEVEL[[:space:]]*=/ { gsub(/[[:space:]]/, "", $2); s=$2 }
+    END {
+      if (v == "" || p == "" || s == "") exit 1
+      print v "." p "." s
+    }
+  ' "${makefile}"
+}
+
+verify_source_version() {
+  local expected actual
+  expected="$(expected_kernel_version)"
+  actual="$(source_kernel_version "${SRC_DIR}")" || die "Unable to determine source kernel version in ${SRC_DIR}"
+  if [[ "${actual}" != "${expected}" ]]; then
+    die "Kernel source mismatch: base source is ${actual}, XanMod patch metadata requires ${expected}; refusing to apply patches"
+  fi
+  log_info "Verified base source version ${actual} matches XanMod patch metadata"
+}
+
 # ── check base repo readiness ─────────────────────────────────────────────────
 check_base_repo_ready() {
   local url="$1"
-  # Use gh API to check for READY sentinel file (avoids full clone for readiness check)
   if [[ -n "${GH_TOKEN}" ]]; then
     local api_url="https://api.github.com/repos/${GITHUB_ORG}/${BASE_REPO_NAME}/contents/READY"
     local http_code
@@ -43,7 +77,6 @@ check_base_repo_ready() {
       "${api_url}")"
     [[ "${http_code}" == "200" ]]
   else
-    # Without token, try a shallow clone and check
     git ls-remote --exit-code "${url}" HEAD &>/dev/null
   fi
 }
@@ -54,7 +87,6 @@ clone_base_repo() {
   local dest="$2"
 
   if [[ -n "${GH_TOKEN}" ]]; then
-    # Inject token into URL for authenticated clone
     local auth_url="${url/https:\/\//https:\/\/${GH_TOKEN}@}"
     git clone --depth=1 "${auth_url}" "${dest}"
   else
@@ -65,23 +97,13 @@ clone_base_repo() {
 # ── fallback: fetch vanilla kernel tarball ────────────────────────────────────
 fetch_vanilla_fallback() {
   local dest="$1"
+  local kernel_version
+  kernel_version="$(expected_kernel_version)"
+  local major="${kernel_version%%.*}"
+  local tarball_url="https://cdn.kernel.org/pub/linux/kernel/v${major}.x/linux-${kernel_version}.tar.xz"
+  local tarball_cache="${CACHE_DIR}/linux-${kernel_version}.tar.xz"
 
-  # Read target version from XanMod VERSION file if available
-  local version_file="${REPO_ROOT}/patches/VERSION"
-  if [[ -f "${version_file}" ]]; then
-    KERNEL_VERSION="$(grep kernel_version "${version_file}" | cut -d= -f2)"
-  else
-    # Default to a known-good version; will be overridden by fetch-patches
-    KERNEL_VERSION="${KERNEL_VERSION:-6.12.0}"
-  fi
-
-  local major_minor="${KERNEL_VERSION%.*}"
-  local major="${KERNEL_VERSION%%.*}"
-  local tarball_url="https://cdn.kernel.org/pub/linux/kernel/v${major}.x/linux-${KERNEL_VERSION}.tar.xz"
-  local tarball_cache="${CACHE_DIR}/linux-${KERNEL_VERSION}.tar.xz"
-
-  log_info "Fetching vanilla kernel ${KERNEL_VERSION} from kernel.org"
-
+  log_info "Fetching vanilla kernel ${kernel_version} from kernel.org"
   if [[ ! -f "${tarball_cache}" ]]; then
     curl -fL --progress-bar "${tarball_url}" -o "${tarball_cache}" \
       || die "Failed to download ${tarball_url}"
@@ -95,15 +117,16 @@ fetch_vanilla_fallback() {
 }
 
 # ── main ──────────────────────────────────────────────────────────────────────
-log_step "fetch-base" "Resolving source tree for ${DISTRO}/${ARCH}"
+log_step "fetch-base" "Resolving source tree for ${DISTRO}/${ARCH} (XanMod branch: ${XANMOD_BRANCH})"
+expected_kernel_version >/dev/null
 
 if [[ -d "${SRC_DIR}/.git" ]] || [[ -f "${SRC_DIR}/Makefile" ]]; then
-  log_info "Source tree already present at ${SRC_DIR} — skipping fetch"
+  log_info "Source tree already present at ${SRC_DIR} — verifying version"
+  verify_source_version
   exit 0
 fi
 
 log_info "Checking base repo: ${BASE_REPO_NAME}"
-
 if check_base_repo_ready "${BASE_REPO_URL}"; then
   log_info "Base repo is ready — cloning ${BASE_REPO_URL}"
   clone_base_repo "${BASE_REPO_URL}" "${SRC_DIR}"
@@ -114,3 +137,5 @@ else
   fetch_vanilla_fallback "${SRC_DIR}"
   log_info "Source tree from kernel.org: ${SRC_DIR}"
 fi
+
+verify_source_version
