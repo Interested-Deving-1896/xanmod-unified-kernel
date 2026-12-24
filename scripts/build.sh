@@ -25,7 +25,7 @@ source "${SCRIPT_DIR}/lib/detect.sh"
 # ── configuration ─────────────────────────────────────────────────────────────
 DISTRO="${DISTRO:-debian}"
 ARCH="${ARCH:-amd64}"
-XANMOD_BRANCH="${XANMOD_BRANCH:-main}"
+XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"
 XANMOD_REPO="${XANMOD_REPO:-https://gitlab.com/xanmod/linux.git}"
 XANMOD_REPO_FB="${XANMOD_REPO_FB:-https://github.com/xanmod/linux.git}"
 JOBS="${JOBS:-$(nproc)}"
@@ -55,20 +55,23 @@ else
   log_info "Native build for ${ARCH} (KARCH=${KARCH})"
 fi
 
-# ── step 1: fetch base source tree ────────────────────────────────────────────
-log_step "1/6" "Fetching distro kernel base"
-if [[ "${SKIP_FETCH}" == "0" ]] || [[ ! -d "${SRC_DIR}" ]]; then
-  bash "${SCRIPT_DIR}/fetch-base.sh"
-else
-  log_info "Skipping fetch-base (SKIP_FETCH=1 and ${SRC_DIR} exists)"
-fi
-
-# ── step 2: fetch XanMod patches ─────────────────────────────────────────────
-log_step "2/6" "Fetching XanMod patch series (branch: ${XANMOD_BRANCH})"
+# ── step 1: resolve XanMod source and patch metadata ──────────────────────────
+# This must run before fetch-base: fetch-base reads patches/VERSION to select
+# the matching vanilla kernel tarball. Reversing this order can fetch the stale
+# fallback version (historically 6.12.0) and fail before compilation starts.
+log_step "1/6" "Fetching XanMod patch series (branch: ${XANMOD_BRANCH})"
 if [[ "${SKIP_FETCH}" == "0" ]] || [[ ! -d "${PATCHES_DIR}" ]]; then
   bash "${SCRIPT_DIR}/fetch-patches.sh"
 else
   log_info "Skipping fetch-patches (SKIP_FETCH=1 and ${PATCHES_DIR} exists)"
+fi
+
+# ── step 2: fetch matching vanilla base source tree ───────────────────────────
+log_step "2/6" "Fetching distro kernel base"
+if [[ "${SKIP_FETCH}" == "0" ]] || [[ ! -d "${SRC_DIR}" ]]; then
+  bash "${SCRIPT_DIR}/fetch-base.sh"
+else
+  log_info "Skipping fetch-base (SKIP_FETCH=1 and ${SRC_DIR} exists)"
 fi
 
 # ── step 3: apply patches ─────────────────────────────────────────────────────
@@ -90,6 +93,10 @@ if [[ -f "${CONFIG_BASE}" ]]; then
 fi
 if [[ -f "${CONFIG_ARCH}" ]]; then
   cat "${CONFIG_ARCH}" >> .config
+elif [[ -f "${REPO_ROOT}/configs/base/${ARCH}.config" ]]; then
+  # Shared architecture base fragment (currently used by experimental riscv64).
+  log_info "Using shared architecture config: configs/base/${ARCH}.config"
+  cat "${REPO_ROOT}/configs/base/${ARCH}.config" >> .config
 fi
 if [[ -f "${CONFIG_XANMOD}" ]]; then
   cat "${CONFIG_XANMOD}" >> .config

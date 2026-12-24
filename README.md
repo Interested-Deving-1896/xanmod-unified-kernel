@@ -89,6 +89,10 @@ The repository uses GitHub Actions for continuous integration. Below are the rel
 Secrets must be configured in the repository settings for workflows requiring authentication.
 <!-- AI:end:ci -->
 
+### RISC-V 64-bit build status
+
+The repository supports two manual RISC-V build paths: the hosted `Build` workflow cross-compiles with `gcc-riscv64-linux-gnu`, and the self-hosted workflow builds natively on a RISC-V 64-bit runner. Both map to kernel `ARCH=riscv` and use `configs/base/riscv64.config`. This target is experimental; successful compilation and package generation do not imply boot/runtime qualification. See [the self-hosted runner guide](docs/self-hosted-runner.md) before dispatching either path.
+
 ## Mirror chain
 
 <!-- AI:start:mirror-chain -->
