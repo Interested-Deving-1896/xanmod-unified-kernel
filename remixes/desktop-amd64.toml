@@ -33,4 +33,4 @@ remove_after = false
 # lkf-hook: delegate to the repo's own build pipeline
 [lkf_hook]
 script = "scripts/lkf-build.sh"
-env    = { DISTRO = "debian", ARCH = "amd64", XANMOD_BRANCH = "main" }
+env    = { DISTRO = "debian", ARCH = "amd64", XANMOD_BRANCH = "7.3" }
