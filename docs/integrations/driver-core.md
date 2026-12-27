@@ -10,6 +10,12 @@ This contract records XanMod-specific evidence for the Linux 7.5 Driver Core cha
 
 The change set covers driver-override admission, core lifetime/deferred-probe fixes, compiler annotations, Rust driver lifecycle and devres safety, Rust PCI, SR-IOV and VFIO infrastructure.
 
+## Upstream source-readiness snapshot (2026-12-27)
+
+The official `xanmod/linux` GitLab project currently exposes the `7.3` branch as its default branch. Its latest observed tag is `7.3.11-xanmod1`, commit `519d720f0e1f757760916b2aa67ef1994bffbf33` (2026-12-25). The observed supported branch set includes `7.3`, `6.18` and `6.18-rt`; no `7.5` branch or tag was present in the checked branch/tag listings.
+
+The wrapper's `kernel/fetch.sh` resolves branch names from the official GitLab API. Its hardcoded fallback is used only when that API is unavailable or explicitly disabled. The fallback must track the last verified upstream branch set; it is not a declaration of Linux 7.5 support. Re-check upstream before updating this snapshot. Until an upstream 7.5 branch/tag and exact source commit exist, this PR remains a qualification contract and must not claim XanMod 7.5 source inclusion.
+
 ## XanMod evidence requirements
 
 Bind every claim to:
