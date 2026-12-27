@@ -29,4 +29,4 @@ remove_after = false
 
 [lkf_hook]
 script = "scripts/lkf-build.sh"
-env    = { DISTRO = "debian", ARCH = "amd64", XANMOD_BRANCH = "main", CC = "clang", LLVM = "1" }
+env    = { DISTRO = "debian", ARCH = "amd64", XANMOD_BRANCH = "7.3", CC = "clang", LLVM = "1" }
