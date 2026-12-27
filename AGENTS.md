@@ -39,7 +39,7 @@ packaging/
 |---|---|---|
 | `DISTRO` | `debian` | Target distro (`debian`, `devuan`, `ubuntu`) |
 | `ARCH` | `amd64` | Target Debian arch name |
-| `XANMOD_BRANCH` | `main` | XanMod git branch |
+| `XANMOD_BRANCH` | `7.3` | XanMod git branch (last verified upstream default, 2026-12-27) |
 | `XANMOD_REPO` | `https://gitlab.com/xanmod/linux.git` | Primary XanMod source (GitLab) |
 | `XANMOD_REPO_FB` | `https://github.com/xanmod/linux.git` | Fallback XanMod source (GitHub) |
 | `JOBS` | `nproc` | Parallel make jobs |
