@@ -59,7 +59,7 @@ fi
 # This writes patches/VERSION with the exact upstream kernel version. The base
 # source fetch consumes that metadata, so patch provenance must be resolved first.
 log_step "1/6" "Fetching XanMod patch series (branch: ${XANMOD_BRANCH})"
-if [[ "${SKIP_FETCH}" == "0" ]] || [[ ! -d "${PATCHES_DIR}" ]]; then
+if [[ "${SKIP_FETCH}" == "0" ]] || [[ ! -f "${PATCHES_DIR}/VERSION" ]]; then
   bash "${SCRIPT_DIR}/fetch-patches.sh"
 else
   log_info "Skipping fetch-patches (SKIP_FETCH=1 and ${PATCHES_DIR} exists)"
