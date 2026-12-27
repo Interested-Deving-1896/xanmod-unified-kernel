@@ -9,7 +9,7 @@ on:
       xanmod_branch:
         description: 'XanMod branch to watch'
         required: false
-        default: 'main'
+        default: '7.3'
 
 jobs:
   check-upstream:
