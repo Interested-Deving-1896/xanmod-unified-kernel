@@ -4,7 +4,7 @@
 # Environment variables (all optional, have defaults):
 #   DISTRO          target distro (debian|devuan|ubuntu)  default: debian
 #   ARCH            target arch                           default: amd64
-#   XANMOD_BRANCH   XanMod git branch                    default: main
+#   XANMOD_BRANCH   XanMod git branch                    default: 7.3
 #   XANMOD_REPO     primary XanMod git URL               default: gitlab.com/xanmod/linux.git
 #   XANMOD_REPO_FB  fallback XanMod git URL              default: github.com/xanmod/linux.git
 #   JOBS            parallel make jobs                   default: nproc
@@ -25,7 +25,7 @@ source "${SCRIPT_DIR}/lib/detect.sh"
 # ── configuration ─────────────────────────────────────────────────────────────
 DISTRO="${DISTRO:-debian}"
 ARCH="${ARCH:-amd64}"
-XANMOD_BRANCH="${XANMOD_BRANCH:-main}"
+XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"
 XANMOD_REPO="${XANMOD_REPO:-https://gitlab.com/xanmod/linux.git}"
 XANMOD_REPO_FB="${XANMOD_REPO_FB:-https://github.com/xanmod/linux.git}"
 JOBS="${JOBS:-$(nproc)}"
