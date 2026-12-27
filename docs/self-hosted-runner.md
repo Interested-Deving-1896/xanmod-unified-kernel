@@ -95,3 +95,70 @@ tags: [saas-linux-xlarge-amd64]
 # After (self-hosted)
 tags: [kernel-builder]
 ```
+
+
+## Native RISC-V 64-bit GitHub Actions runner
+
+The self-hosted GitHub Actions build workflow supports a manual `riscv64`
+target. This path is **experimental** and requires a native 64-bit RISC-V
+Linux runner; it is not a cross-compile job and it is not enabled as an
+automatic pull-request check.
+
+Configure the runner with all of these labels:
+
+```text
+self-hosted
+linux
+riscv64
+```
+
+The runner must report `riscv64` from `uname -m`. The workflow maps the
+dispatch target `riscv64` to the Linux kernel build architecture
+`ARCH=riscv`, uses `configs/base/riscv64.config`, and names uploaded
+artifacts with the `riscv64` target. Do not label an x86-64 or ARM64 runner
+as `riscv64`.
+
+Use a Linux distribution with the supported package manager and install
+permissions required by the workflow. As a starting point, provide at least
+8 CPU cores, 16 GB RAM, and 60 GB free disk; larger builds may need more.
+The workflow installs compiler and kernel packaging dependencies through the
+runner's native package manager.
+
+### Dispatching a RISC-V build
+
+1. Register and verify a native RISC-V 64-bit runner using the labels above.
+2. Open **Actions → Build (self-hosted) → Run workflow**.
+3. Select the XanMod branch and set **Target architecture** to `riscv64`.
+4. Leave release upload disabled for validation runs.
+5. Inspect the build log and download the `xanmod-*-riscv64-packages` artifact.
+
+A successful compile/package job is evidence of build-path viability only. It
+does not establish bootability, device support, performance, or production
+readiness. Those require separate testing on identified RISC-V hardware or a
+qualified RISC-V virtual platform, including boot, storage, networking,
+initramfs, and distribution-specific package installation checks. XanMod's
+RISC-V patch/config compatibility remains experimental until those checks
+are documented.
+
+
+## RISC-V 64-bit cross-compilation workflow
+
+A hosted cross-compilation path is also available and is the preferred first
+CI validation route when a native RISC-V runner is not provisioned.
+
+1. Open **Actions → Build → Run workflow**.
+2. Select `debian`, `devuan`, or `ubuntu` as the target distribution.
+3. Select `riscv64` as the target architecture.
+4. Select the XanMod source branch and run the workflow.
+
+The workflow installs `gcc-riscv64-linux-gnu`. The build driver maps Debian
+architecture `riscv64` to kernel `ARCH=riscv` and
+`CROSS_COMPILE=riscv64-linux-gnu-`. When a distro-specific
+`configs/<distro>/config.riscv64` fragment is absent, it now loads the
+shared `configs/base/riscv64.config` fragment before the XanMod feature
+fragment.
+
+Cross-compilation can validate configuration resolution, patch application,
+compilation, and package generation. It does not validate bootability or
+hardware operation. Keep RISC-V experimental until native hardware or
+qualified virtual-platform boot and runtime checks have been completed.
