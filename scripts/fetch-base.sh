@@ -17,7 +17,7 @@ source "${SCRIPT_DIR}/lib/log.sh"
 
 DISTRO="${DISTRO:-debian}"
 ARCH="${ARCH:-amd64}"
-XANMOD_BRANCH="${XANMOD_BRANCH:-main}"
+XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"
 GITHUB_ORG="${GITHUB_ORG:-Interested-Deving-1896}"
 GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
 
