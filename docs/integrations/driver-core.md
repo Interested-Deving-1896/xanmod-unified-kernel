@@ -13,7 +13,7 @@ The change set covers driver-override admission, core lifetime/deferred-probe fi
 ## XanMod evidence requirements
 
 Bind every claim to:
-- exact upstream source base commit and XanMod branch/patch queue digest;
+- exact upstream source base commit (the source commit) and XanMod branch/patch queue digest;
 - kernel release, architecture and config digest;
 - compiler and Rust toolchain versions;
 - build identity and artifact SHA-256;
