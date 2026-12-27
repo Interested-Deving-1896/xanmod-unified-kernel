@@ -30,6 +30,16 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
             },
         )
 
+    def test_patch_version_is_resolved_before_base_source_fetch(self):
+        build_script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
+        patch_fetch = build_script.index('bash "${SCRIPT_DIR}/fetch-patches.sh"')
+        base_fetch = build_script.index('bash "${SCRIPT_DIR}/fetch-base.sh"')
+        self.assertLess(
+            patch_fetch,
+            base_fetch,
+            "fetch-patches must write patches/VERSION before fetch-base consumes it",
+        )
+
     def test_build_entrypoints_default_to_verified_upstream_branch(self):
         required = {
             "Makefile": "XANMOD_BRANCH  ?= 7.3",
