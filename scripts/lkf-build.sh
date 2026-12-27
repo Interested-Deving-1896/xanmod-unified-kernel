@@ -39,7 +39,7 @@ esac
 # ── Propagate lkf build settings ─────────────────────────────────────────────
 export JOBS="${LKF_THREADS:-${JOBS:-$(nproc)}}"
 export DISTRO="${DISTRO:-debian}"
-export XANMOD_BRANCH="${XANMOD_BRANCH:-main}"
+export XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"
 
 # Compiler settings
 if [[ "${LKF_LLVM:-0}" == "1" ]]; then
