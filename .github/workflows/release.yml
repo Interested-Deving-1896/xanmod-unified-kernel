@@ -6,7 +6,7 @@ on:
       xanmod_branch:
         description: 'XanMod branch to build from'
         required: true
-        default: 'main'
+        default: '7.3'
       tier:
         description: 'Which tier to build and release'
         required: true
