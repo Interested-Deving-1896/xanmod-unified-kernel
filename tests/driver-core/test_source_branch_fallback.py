@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Keep XanMod's offline source-branch fallback aligned with verified upstream."""
+"""Keep XanMod source selection aligned with the last verified upstream branches."""
 from pathlib import Path
 import re
 import unittest
 
-FETCH_SCRIPT = Path(__file__).resolve().parents[2] / "kernel/fetch.sh"
+ROOT = Path(__file__).resolve().parents[2]
+FETCH_SCRIPT = ROOT / "kernel/fetch.sh"
 
 
 class XanModSourceBranchFallbackTests(unittest.TestCase):
@@ -28,6 +29,28 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
                 "RT": "6.18-rt",
             },
         )
+
+    def test_build_entrypoints_default_to_verified_upstream_branch(self):
+        required = {
+            "Makefile": "XANMOD_BRANCH  ?= 7.3",
+            "scripts/build.sh": 'XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"',
+            "scripts/lkf-build.sh": 'XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"',
+            "scripts/fetch-base.sh": 'XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"',
+            "scripts/fetch-patches.sh": 'XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"',
+            "AGENTS.md": "| `XANMOD_BRANCH` | `7.3` |",
+            ".github/workflows/build.yml": "default: '7.3'",
+            ".github/workflows/watch-upstream.yml": "default: '7.3'",
+            ".github/workflows/release.yml": "default: '7.3'",
+            "remixes/desktop-arm64.toml": 'XANMOD_BRANCH = "7.3"',
+            "remixes/desktop-amd64.toml": 'XANMOD_BRANCH = "7.3"',
+            "remixes/desktop-amd64-llvm.toml": 'XANMOD_BRANCH = "7.3"',
+        }
+        for relative_path, expected in required.items():
+            with self.subTest(path=relative_path):
+                self.assertIn(
+                    expected,
+                    (ROOT / relative_path).read_text(encoding="utf-8"),
+                )
 
 
 if __name__ == "__main__":
