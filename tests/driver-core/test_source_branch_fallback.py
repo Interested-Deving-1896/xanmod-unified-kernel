@@ -39,6 +39,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
             base_fetch,
             "fetch-patches must write patches/VERSION before fetch-base consumes it",
         )
+        self.assertIn('[[ "${SKIP_FETCH}" == "0" ]] || [[ ! -f "${PATCHES_DIR}/VERSION" ]]', build_script)
 
     def test_build_entrypoints_default_to_verified_upstream_branch(self):
         required = {
