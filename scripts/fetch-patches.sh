@@ -14,6 +14,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 source "${SCRIPT_DIR}/lib/log.sh"
+source "${SCRIPT_DIR}/lib/kernel-version.sh"
 
 XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"
 XANMOD_REPO="${XANMOD_REPO:-https://gitlab.com/xanmod/linux.git}"
@@ -52,12 +53,9 @@ fi
 
 log_info "Extracting kernel version"
 cd "${XANMOD_CACHE}"
-KERNEL_VERSION_MAJOR="$(grep -m1 '^VERSION\\s*=' Makefile | awk '{print $3}')"
-KERNEL_VERSION_MINOR="$(grep -m1 '^PATCHLEVEL\\s*=' Makefile | awk '{print $3}')"
-KERNEL_VERSION_PATCH="$(grep -m1 '^SUBLEVEL\\s*=' Makefile | awk '{print $3}')"
-KERNEL_VERSION="${KERNEL_VERSION_MAJOR}.${KERNEL_VERSION_MINOR}.${KERNEL_VERSION_PATCH}"
-XANMOD_EXTRAVERSION="$(grep -m1 '^EXTRAVERSION\\s*=' Makefile | awk '{print $3}' || echo "")"
-XANMOD_VERSION="$(echo "${XANMOD_EXTRAVERSION}" | grep -oP '(?<=xanmod)\\d+' || echo "1")"
+KERNEL_VERSION="$(kernel_version_from_makefile Makefile)" \
+  || die "Could not parse VERSION/PATCHLEVEL/SUBLEVEL from upstream Makefile"
+XANMOD_VERSION="$(xanmod_version_from_makefile Makefile)"
 log_info "Kernel version: ${KERNEL_VERSION}, XanMod version: ${XANMOD_VERSION}"
 
 # XanMod's remote contains the patched branch, not vanilla stable release tags.
