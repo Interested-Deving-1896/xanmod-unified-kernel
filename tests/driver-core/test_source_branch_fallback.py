@@ -14,13 +14,13 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
     def test_offline_fallback_matches_last_verified_upstream_branches(self):
         text = FETCH_SCRIPT.read_text(encoding="utf-8")
         match = re.search(
-            r"declare -A BRANCH_FALLBACK=\\(\\s*(.*?)\\s*\\)",
+            r"declare -A BRANCH_FALLBACK=\(\s*(.*?)\s*\)",
             text,
             re.DOTALL,
         )
         self.assertIsNotNone(match, "BRANCH_FALLBACK map must remain explicit")
         entries = dict(
-            re.findall(r'\\[(MAIN|EDGE|LTS|RT)\\]="([^"]+)"', match.group(1))
+            re.findall(r'\[(MAIN|EDGE|LTS|RT)\]="([^"]+)"', match.group(1))
         )
         self.assertEqual(
             entries,
@@ -34,7 +34,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         )
         self.assertEqual(result.stdout.strip(), "x86")
         source = DETECT_SCRIPT.read_text(encoding="utf-8")
-        self.assertNotRegex(source, r'amd64\\)\\s+echo "x86_64"')
+        self.assertNotRegex(source, r'amd64\)\s+echo "x86_64"')
 
     def test_patch_version_is_resolved_before_base_source_fetch(self):
         build_script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
