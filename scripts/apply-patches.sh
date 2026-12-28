@@ -32,6 +32,12 @@ fi
 
 cd "${SRC_DIR}"
 
+# git am creates commits even when the source tree was cloned from the
+# canonical stable repository. Hosted runners may not have an identity set;
+# configure a deterministic, repository-local identity for patch application.
+git config user.email "build@xanmod-unified-kernel"
+git config user.name "xanmod-unified-kernel build"
+
 # Initialise a git repo in the source tree if not already one
 # (vanilla tarball extractions won't have .git)
 if [[ ! -d ".git" ]]; then
