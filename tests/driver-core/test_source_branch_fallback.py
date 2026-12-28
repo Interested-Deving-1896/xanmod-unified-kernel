@@ -63,7 +63,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             makefile = Path(directory) / "Makefile"
             makefile.write_text(
-                "VERSION = 7\\nPATCHLEVEL = 3\\nSUBLEVEL = 11\\nEXTRAVERSION = -xanmod2\\n",
+                "VERSION = 7\nPATCHLEVEL = 3\nSUBLEVEL = 11\nEXTRAVERSION = -xanmod2\n",
                 encoding="utf-8",
             )
             command = (
@@ -81,7 +81,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as directory:
             makefile = Path(directory) / "Makefile"
-            makefile.write_text("VERSION = 7\\nPATCHLEVEL = 3\\n", encoding="utf-8")
+            makefile.write_text("VERSION = 7\nPATCHLEVEL = 3\n", encoding="utf-8")
             result = subprocess.run(
                 ["bash", "-c", 'source "$1"; kernel_version_from_makefile "$2"',
                  "_", str(VERSION_HELPER), str(makefile)],
