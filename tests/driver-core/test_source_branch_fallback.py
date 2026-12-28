@@ -41,6 +41,16 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         )
         self.assertIn('[[ "${SKIP_FETCH}" == "0" ]] || [[ ! -f "${PATCHES_DIR}/VERSION" ]]', build_script)
 
+    def test_patch_fetch_requires_exact_base_tag_and_complete_ancestry(self):
+        script = (ROOT / "scripts/fetch-patches.sh").read_text(encoding="utf-8")
+        self.assertIn('BASE_TAG="v${KERNEL_VERSION}"', script)
+        self.assertIn('git fetch --depth=1 origin "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}"', script)
+        self.assertIn('git fetch --unshallow origin "${XANMOD_BRANCH}"', script)
+        self.assertIn('git merge-base HEAD "${BASE_TAG}"', script)
+        self.assertIn('does not descend from exact base tag', script)
+        self.assertNotIn("using oldest reachable commit", script)
+        self.assertNotIn('BASE_TAG="v${KERNEL_VERSION_MAJOR}.${KERNEL_VERSION_MINOR}"', script)
+
     def test_build_entrypoints_default_to_verified_upstream_branch(self):
         required = {
             "Makefile": "XANMOD_BRANCH  ?= 7.3",
