@@ -43,10 +43,13 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertLess(patch_fetch, base_fetch)
         self.assertIn('[[ "${SKIP_FETCH}" == "0" ]] || [[ ! -f "${PATCHES_DIR}/VERSION" ]]', build_script)
 
-    def test_patch_fetch_requires_exact_base_tag_and_complete_ancestry(self):
+    def test_patch_fetch_uses_independent_vanilla_stable_tag_remote(self):
         script = (ROOT / "scripts/fetch-patches.sh").read_text(encoding="utf-8")
         self.assertIn('BASE_TAG="v${KERNEL_VERSION}"', script)
-        self.assertIn('git fetch --depth=1 origin "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}"', script)
+        self.assertIn('VANILLA_REPO="${VANILLA_REPO:-https://github.com/gregkh/linux.git}"', script)
+        self.assertIn('git remote add vanilla "${VANILLA_REPO}"', script)
+        self.assertIn('git fetch --depth=1 vanilla "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}"', script)
+        self.assertNotIn('git fetch --depth=1 origin "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}"', script)
         self.assertIn('git fetch --unshallow origin "${XANMOD_BRANCH}"', script)
         self.assertIn('git merge-base HEAD "${BASE_TAG}"', script)
         self.assertIn("does not descend from exact base tag", script)
