@@ -18,6 +18,9 @@ source "${SCRIPT_DIR}/lib/log.sh"
 XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"
 XANMOD_REPO="${XANMOD_REPO:-https://gitlab.com/xanmod/linux.git}"
 XANMOD_REPO_FB="${XANMOD_REPO_FB:-https://github.com/xanmod/linux.git}"
+# Stable point-release tags (for example v7.3.11) are maintained separately
+# from the XanMod source remote.
+LINUX_STABLE_REPO="${LINUX_STABLE_REPO:-https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git}"
 
 CACHE_DIR="${CACHE_DIR:-${REPO_ROOT}/.cache}"
 XANMOD_CACHE="${CACHE_DIR}/xanmod-linux"
@@ -75,9 +78,9 @@ log_info "Kernel version: ${KERNEL_VERSION}, XanMod version: ${XANMOD_VERSION}"
 # series incompatible with the source tree, so refuse to guess.
 BASE_TAG="v${KERNEL_VERSION}"
 if ! git show-ref --verify --quiet "refs/tags/${BASE_TAG}"; then
-  log_info "Fetching exact vanilla base tag: ${BASE_TAG}"
-  git fetch --depth=1 origin "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}" \
-    || die "Exact vanilla base tag ${BASE_TAG} is unavailable; refusing an unverified patch base"
+  log_info "Fetching exact vanilla base tag: ${BASE_TAG} from ${LINUX_STABLE_REPO}"
+  git fetch --depth=1 "${LINUX_STABLE_REPO}" "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}" \
+    || die "Exact vanilla base tag ${BASE_TAG} is unavailable from the Linux stable repository; refusing an unverified patch base"
 fi
 
 if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
@@ -113,6 +116,7 @@ xanmod_branch=${XANMOD_BRANCH}
 kernel_version=${KERNEL_VERSION}
 xanmod_version=${XANMOD_VERSION}
 base_tag=${BASE_TAG}
+base_tag_source=${LINUX_STABLE_REPO}
 merge_base=${MERGE_BASE}
 patch_count=${PATCH_COUNT}
 generated_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
