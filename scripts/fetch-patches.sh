@@ -69,22 +69,29 @@ XANMOD_VERSION="$(echo "${XANMOD_EXTRAVERSION}" | grep -oP '(?<=xanmod)\d+' || e
 
 log_info "Kernel version: ${KERNEL_VERSION}, XanMod version: ${XANMOD_VERSION}"
 
-# ── find vanilla base tag ─────────────────────────────────────────────────────
-# XanMod branches are based on vanilla kernel tags (v6.x.y or v6.x)
-# Try exact patch tag first, then minor-only tag
+# ── resolve the exact vanilla base tag and complete ancestry ─────────────────
+# fetch-base.sh downloads the exact kernel_version tarball.  Generating patches
+# from a minor-only tag or an arbitrary shallow boundary would make that patch
+# series incompatible with the source tree, so refuse to guess.
 BASE_TAG="v${KERNEL_VERSION}"
-if ! git tag -l "${BASE_TAG}" | grep -q .; then
-  BASE_TAG="v${KERNEL_VERSION_MAJOR}.${KERNEL_VERSION_MINOR}"
+if ! git show-ref --verify --quiet "refs/tags/${BASE_TAG}"; then
+  log_info "Fetching exact vanilla base tag: ${BASE_TAG}"
+  git fetch --depth=1 origin "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}" \
+    || die "Exact vanilla base tag ${BASE_TAG} is unavailable; refusing an unverified patch base"
 fi
 
-if git tag -l "${BASE_TAG}" | grep -q .; then
-  log_info "Found base tag: ${BASE_TAG}"
-  MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || git rev-parse "${BASE_TAG}")"
-else
-  # No tag available in shallow clone — use the oldest commit in the shallow history
-  log_warn "Base tag ${BASE_TAG} not in shallow clone — using oldest reachable commit"
-  MERGE_BASE="$(git log --oneline | tail -1 | awk '{print $1}')"
+if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+  log_info "Completing XanMod branch ancestry to calculate a verified merge-base"
+  git fetch --unshallow origin "${XANMOD_BRANCH}" \
+    || die "Could not complete XanMod branch history; refusing an unverified patch base"
 fi
+
+MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}")" \
+  || die "No merge-base exists between XanMod HEAD and ${BASE_TAG}"
+if [[ "$(git rev-parse "${MERGE_BASE}")" != "$(git rev-parse "${BASE_TAG}")" ]]; then
+  die "XanMod branch does not descend from exact base tag ${BASE_TAG}; refusing to generate a mismatched patch series"
+fi
+log_info "Verified exact base tag and merge-base: ${BASE_TAG} (${MERGE_BASE})"
 
 # ── generate patch series ─────────────────────────────────────────────────────
 log_info "Generating patch series from ${MERGE_BASE:0:12} to HEAD"
