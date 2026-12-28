@@ -65,33 +65,31 @@ clone_base_repo() {
 # ── fallback: fetch vanilla kernel tarball ────────────────────────────────────
 fetch_vanilla_fallback() {
   local dest="$1"
-
-  # Read target version from XanMod VERSION file if available
   local version_file="${REPO_ROOT}/patches/VERSION"
-  if [[ -f "${version_file}" ]]; then
-    KERNEL_VERSION="$(grep kernel_version "${version_file}" | cut -d= -f2)"
-  else
-    # Default to a known-good version; will be overridden by fetch-patches
-    KERNEL_VERSION="${KERNEL_VERSION:-6.12.0}"
-  fi
 
-  local major_minor="${KERNEL_VERSION%.*}"
-  local major="${KERNEL_VERSION%%.*}"
-  local tarball_url="https://cdn.kernel.org/pub/linux/kernel/v${major}.x/linux-${KERNEL_VERSION}.tar.xz"
-  local tarball_cache="${CACHE_DIR}/linux-${KERNEL_VERSION}.tar.xz"
+  # fetch-patches.sh must run first so the exact XanMod base is known.
+  [[ -f "${version_file}" ]] || die "Missing ${version_file}; fetch the XanMod patch metadata before fetching the base tree"
 
-  log_info "Fetching vanilla kernel ${KERNEL_VERSION} from kernel.org"
+  local KERNEL_VERSION
+  local BASE_TAG
+  local BASE_COMMIT
+  KERNEL_VERSION="$(grep -m1 '^kernel_version=' "${version_file}" | cut -d= -f2)"
+  BASE_TAG="$(grep -m1 '^base_tag=' "${version_file}" | cut -d= -f2)"
+  BASE_COMMIT="$(grep -m1 '^base_commit=' "${version_file}" | cut -d= -f2)"
+  local stable_repo="${LINUX_STABLE_REPO:-https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git}"
 
-  if [[ ! -f "${tarball_cache}" ]]; then
-    curl -fL --progress-bar "${tarball_url}" -o "${tarball_cache}" \
-      || die "Failed to download ${tarball_url}"
-  else
-    log_info "Using cached tarball: ${tarball_cache}"
-  fi
+  [[ -n "${KERNEL_VERSION}" && -n "${BASE_TAG}" && -n "${BASE_COMMIT}" ]] \
+    || die "VERSION metadata must include kernel_version, base_tag, and base_commit"
 
-  log_info "Extracting to ${dest}"
+  log_info "Fetching vanilla kernel ${KERNEL_VERSION} (${BASE_TAG}) from ${stable_repo}"
   mkdir -p "${dest}"
-  tar -xf "${tarball_cache}" --strip-components=1 -C "${dest}"
+  git clone --quiet --depth=1 --branch "${BASE_TAG}" "${stable_repo}" "${dest}" \
+    || die "Failed to clone canonical Linux stable tag ${BASE_TAG}"
+
+  local actual_commit
+  actual_commit="$(git -C "${dest}" rev-parse HEAD)"
+  [[ "${actual_commit}" == "${BASE_COMMIT}" ]] \
+    || die "Fetched base commit ${actual_commit} does not match pinned ${BASE_COMMIT}"
 }
 
 # ── main ──────────────────────────────────────────────────────────────────────
