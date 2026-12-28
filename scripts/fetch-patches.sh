@@ -80,14 +80,29 @@ if ! git tag -l "${BASE_TAG}" | grep -q .; then
   BASE_TAG="v${KERNEL_VERSION_MAJOR}.${KERNEL_VERSION_MINOR}"
 fi
 
-if git tag -l "${BASE_TAG}" | grep -q .; then
-  log_info "Found base tag: ${BASE_TAG}"
-  MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || git rev-parse "${BASE_TAG}")"
-else
-  # No tag available in shallow clone — use the oldest commit in the shallow history
-  log_warn "Base tag ${BASE_TAG} not in shallow clone — using oldest reachable commit"
-  MERGE_BASE="$(git log --oneline | tail -1 | awk '{print $1}')"
+# Fetch the canonical vanilla stable tag explicitly. XanMod's remote does not
+# necessarily publish the corresponding upstream Linux stable tags.
+log_info "Fetching canonical vanilla base tag ${BASE_TAG} from ${LINUX_STABLE_REPO}"
+git fetch --no-tags --depth=1 "${LINUX_STABLE_REPO}" \
+  "+refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}" \
+  || die "Unable to fetch canonical Linux stable tag ${BASE_TAG}"
+
+BASE_COMMIT="$(git rev-parse --verify "${BASE_TAG}^{commit}" 2>/dev/null)" \
+  || die "Fetched base tag ${BASE_TAG} does not resolve to a commit"
+
+# Require XanMod HEAD to descend directly from the selected vanilla tag. A
+# shallow clone may need additional ancestry before Git can prove that relation.
+MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || true)"
+if [[ -z "${MERGE_BASE}" ]]; then
+  log_info "Deepening XanMod history to verify the vanilla base ancestry"
+  git fetch --deepen=1000 origin "${XANMOD_BRANCH}" \
+    || die "Unable to deepen XanMod history for base ancestry verification"
+  MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || true)"
 fi
+[[ -n "${MERGE_BASE}" ]] \
+  || die "No common ancestor found between XanMod HEAD and ${BASE_TAG}"
+[[ "${MERGE_BASE}" == "${BASE_COMMIT}" ]] \
+  || die "XanMod merge base ${MERGE_BASE} does not equal canonical vanilla tag ${BASE_COMMIT}"
 
 # ── generate patch series ─────────────────────────────────────────────────────
 log_info "Generating patch series from ${MERGE_BASE:0:12} to HEAD"
@@ -110,6 +125,7 @@ kernel_version=${KERNEL_VERSION}
 xanmod_version=${XANMOD_VERSION}
 base_tag=${BASE_TAG}
 base_tag_source=${LINUX_STABLE_REPO}
+base_commit=${BASE_COMMIT}
 merge_base=${MERGE_BASE}
 patch_count=${PATCH_COUNT}
 generated_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
