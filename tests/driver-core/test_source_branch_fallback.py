@@ -1,44 +1,46 @@
 #!/usr/bin/env python3
-"""Keep XanMod source selection aligned with the last verified upstream branches."""
+"""Keep XanMod source selection and kernel architecture mapping correct."""
 from pathlib import Path
 import re
+import subprocess
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 FETCH_SCRIPT = ROOT / "kernel/fetch.sh"
+DETECT_SCRIPT = ROOT / "scripts/lib/detect.sh"
 
 
 class XanModSourceBranchFallbackTests(unittest.TestCase):
     def test_offline_fallback_matches_last_verified_upstream_branches(self):
         text = FETCH_SCRIPT.read_text(encoding="utf-8")
         match = re.search(
-            r"declare -A BRANCH_FALLBACK=\(\s*(.*?)\s*\)",
+            r"declare -A BRANCH_FALLBACK=\\(\\s*(.*?)\\s*\\)",
             text,
             re.DOTALL,
         )
         self.assertIsNotNone(match, "BRANCH_FALLBACK map must remain explicit")
         entries = dict(
-            re.findall(r'\[(MAIN|EDGE|LTS|RT)\]="([^"]+)"', match.group(1))
+            re.findall(r'\\[(MAIN|EDGE|LTS|RT)\\]="([^"]+)"', match.group(1))
         )
         self.assertEqual(
             entries,
-            {
-                "MAIN": "7.3",
-                "EDGE": "7.3",
-                "LTS": "6.18",
-                "RT": "6.18-rt",
-            },
+            {"MAIN": "7.3", "EDGE": "7.3", "LTS": "6.18", "RT": "6.18-rt"},
         )
+
+    def test_debian_amd64_maps_to_linux_x86_arch(self):
+        result = subprocess.run(
+            ["bash", "-c", 'source "$1"; karch_for amd64', "_", str(DETECT_SCRIPT)],
+            check=True, capture_output=True, text=True,
+        )
+        self.assertEqual(result.stdout.strip(), "x86")
+        source = DETECT_SCRIPT.read_text(encoding="utf-8")
+        self.assertNotRegex(source, r'amd64\\)\\s+echo "x86_64"')
 
     def test_patch_version_is_resolved_before_base_source_fetch(self):
         build_script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
         patch_fetch = build_script.index('bash "${SCRIPT_DIR}/fetch-patches.sh"')
         base_fetch = build_script.index('bash "${SCRIPT_DIR}/fetch-base.sh"')
-        self.assertLess(
-            patch_fetch,
-            base_fetch,
-            "fetch-patches must write patches/VERSION before fetch-base consumes it",
-        )
+        self.assertLess(patch_fetch, base_fetch)
         self.assertIn('[[ "${SKIP_FETCH}" == "0" ]] || [[ ! -f "${PATCHES_DIR}/VERSION" ]]', build_script)
 
     def test_patch_fetch_requires_exact_base_tag_and_complete_ancestry(self):
@@ -47,7 +49,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertIn('git fetch --depth=1 origin "refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}"', script)
         self.assertIn('git fetch --unshallow origin "${XANMOD_BRANCH}"', script)
         self.assertIn('git merge-base HEAD "${BASE_TAG}"', script)
-        self.assertIn('does not descend from exact base tag', script)
+        self.assertIn("does not descend from exact base tag", script)
         self.assertNotIn("using oldest reachable commit", script)
         self.assertNotIn('BASE_TAG="v${KERNEL_VERSION_MAJOR}.${KERNEL_VERSION_MINOR}"', script)
 
@@ -68,10 +70,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         }
         for relative_path, expected in required.items():
             with self.subTest(path=relative_path):
-                self.assertIn(
-                    expected,
-                    (ROOT / relative_path).read_text(encoding="utf-8"),
-                )
+                self.assertIn(expected, (ROOT / relative_path).read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
