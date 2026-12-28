@@ -18,6 +18,9 @@ source "${SCRIPT_DIR}/lib/log.sh"
 XANMOD_BRANCH="${XANMOD_BRANCH:-main}"
 XANMOD_REPO="${XANMOD_REPO:-https://gitlab.com/xanmod/linux.git}"
 XANMOD_REPO_FB="${XANMOD_REPO_FB:-https://github.com/xanmod/linux.git}"
+# Stable point-release tags (for example v7.3.11) are maintained separately
+# from the XanMod source remote.
+LINUX_STABLE_REPO="${LINUX_STABLE_REPO:-https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git}"
 
 CACHE_DIR="${CACHE_DIR:-${REPO_ROOT}/.cache}"
 XANMOD_CACHE="${CACHE_DIR}/xanmod-linux"
@@ -106,6 +109,7 @@ xanmod_branch=${XANMOD_BRANCH}
 kernel_version=${KERNEL_VERSION}
 xanmod_version=${XANMOD_VERSION}
 base_tag=${BASE_TAG}
+base_tag_source=${LINUX_STABLE_REPO}
 merge_base=${MERGE_BASE}
 patch_count=${PATCH_COUNT}
 generated_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
