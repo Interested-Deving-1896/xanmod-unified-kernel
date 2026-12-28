@@ -8,6 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 FETCH_SCRIPT = ROOT / "kernel/fetch.sh"
 DETECT_SCRIPT = ROOT / "scripts/lib/detect.sh"
+VERSION_HELPER = ROOT / "scripts/lib/kernel-version.sh"
 
 
 class XanModSourceBranchFallbackTests(unittest.TestCase):
@@ -55,6 +56,44 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertIn("does not descend from exact base tag", script)
         self.assertNotIn("using oldest reachable commit", script)
         self.assertNotIn('BASE_TAG="v${KERNEL_VERSION_MAJOR}.${KERNEL_VERSION_MINOR}"', script)
+
+
+    def test_kernel_version_parser_handles_makefile_whitespace_and_xanmod_suffix(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            makefile = Path(directory) / "Makefile"
+            makefile.write_text(
+                "VERSION = 7\\nPATCHLEVEL = 3\\nSUBLEVEL = 11\\nEXTRAVERSION = -xanmod2\\n",
+                encoding="utf-8",
+            )
+            command = (
+                'source "$1"; '
+                'kernel_version_from_makefile "$2"; '
+                'xanmod_version_from_makefile "$2"'
+            )
+            result = subprocess.run(
+                ["bash", "-c", command, "_", str(VERSION_HELPER), str(makefile)],
+                check=True, capture_output=True, text=True,
+            )
+            self.assertEqual(result.stdout.splitlines(), ["7.3.11", "2"])
+
+    def test_kernel_version_parser_rejects_missing_fields(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            makefile = Path(directory) / "Makefile"
+            makefile.write_text("VERSION = 7\\nPATCHLEVEL = 3\\n", encoding="utf-8")
+            result = subprocess.run(
+                ["bash", "-c", 'source "$1"; kernel_version_from_makefile "$2"',
+                 "_", str(VERSION_HELPER), str(makefile)],
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+
+    def test_patch_fetch_uses_shared_portable_version_parser(self):
+        script = (ROOT / "scripts/fetch-patches.sh").read_text(encoding="utf-8")
+        self.assertIn('source "${SCRIPT_DIR}/lib/kernel-version.sh"', script)
+        self.assertIn('KERNEL_VERSION="$(kernel_version_from_makefile Makefile)"', script)
+        self.assertNotIn("grep -m1 '^VERSION\\\\s*='", script)
 
     def test_build_entrypoints_default_to_verified_upstream_branch(self):
         required = {
