@@ -37,7 +37,7 @@ clone_or_update() {
   if [[ -d "${dest}/.git" ]]; then
     log_info "Updating XanMod cache from ${url}"
     git -C "${dest}" remote set-url origin "${url}"
-    git -C "${dest}" fetch --depth=200 origin "${branch}" 2>&1 | tail -3
+    git -C "${dest}" fetch --prune origin "+refs/heads/${branch}:refs/remotes/origin/${branch}"
     git -C "${dest}" checkout -B "${branch}" "origin/${branch}"
   else
     log_info "Cloning XanMod from ${url} (branch: ${branch})"
@@ -55,6 +55,20 @@ else
     || die "Both primary and fallback XanMod repos unreachable"
   log_info "Fetched from fallback: ${XANMOD_REPO_FB}"
 fi
+
+# Patch generation must see every parent commit. A shallow boundary inside the
+# range makes git format-patch treat that boundary commit as a root commit,
+# potentially emitting a full-tree patch instead of the commit's real diff.
+if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+  log_info "Fetching complete XanMod history before generating patches"
+  git fetch --unshallow --no-tags origin \
+    "+refs/heads/${XANMOD_BRANCH}:refs/remotes/origin/${XANMOD_BRANCH}" \
+    || die "Unable to fetch complete XanMod history"
+fi
+[[ "$(git rev-parse --is-shallow-repository)" == "false" ]] \
+  || die "XanMod cache is still shallow; refusing incomplete patch generation"
+[[ "$(git rev-parse HEAD)" == "$(git rev-parse "origin/${XANMOD_BRANCH}")" ]] \
+  || die "Fetched XanMod HEAD does not match origin/${XANMOD_BRANCH}"
 
 # ── extract kernel version from XanMod Makefile ───────────────────────────────
 log_info "Extracting kernel version"
