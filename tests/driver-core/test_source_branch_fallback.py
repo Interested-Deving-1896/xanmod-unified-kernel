@@ -103,7 +103,10 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
             git(upstream, "commit", "-qam", "revert temporary patch")
             head = git(upstream, "rev-parse", "HEAD")
 
-            patch = git(upstream, "diff", "--binary", "--full-index", base, head, "--")
+            patch = subprocess.run(
+                ["git", "diff", "--binary", "--full-index", base, head, "--"],
+                cwd=upstream, check=True, capture_output=True, text=True,
+            ).stdout
             (replay / "base.txt").write_text("base\n", encoding="utf-8")
             (replay / "base.txt").chmod(0o644)
             git(replay, "init", "-q", "-b", "main")
