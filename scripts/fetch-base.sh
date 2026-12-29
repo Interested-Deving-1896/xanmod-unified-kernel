@@ -93,22 +93,29 @@ fetch_vanilla_fallback() {
 }
 
 # ── main ──────────────────────────────────────────────────────────────────────
-log_step "fetch-base" "Resolving source tree for ${DISTRO}/${ARCH}"
+log_step "fetch-base" "Resolving pinned vanilla source tree for ${DISTRO}/${ARCH}"
 
-if [[ -d "${SRC_DIR}/.git" ]] || [[ -f "${SRC_DIR}/Makefile" ]]; then
-  log_info "Source tree already present at ${SRC_DIR} — skipping fetch"
-  exit 0
+# A READY sentinel only proves that a per-distro repository contains files; it
+# does not prove that its source tree is the exact vanilla commit required by
+# this XanMod patch series. Never substitute an unverified base repository.
+version_file="${REPO_ROOT}/patches/VERSION"
+[[ -f "${version_file}" ]] || die "Missing ${version_file}; run fetch-patches.sh first"
+expected_commit="$(grep -m1 '^base_commit=' "${version_file}" | cut -d= -f2)"
+[[ -n "${expected_commit}" ]] || die "VERSION metadata is missing base_commit"
+
+if [[ -d "${SRC_DIR}/.git" ]]; then
+  actual_commit="$(git -C "${SRC_DIR}" rev-parse HEAD 2>/dev/null || true)"
+  if [[ "${actual_commit}" == "${expected_commit}" ]]; then
+    log_info "Pinned vanilla source already present at ${SRC_DIR} (${expected_commit})"
+    exit 0
+  fi
+  die "Existing source tree at ${SRC_DIR} is not the pinned vanilla commit (expected ${expected_commit}, found ${actual_commit:-unknown}); refusing to apply XanMod patches to an unverified tree"
 fi
 
-log_info "Checking base repo: ${BASE_REPO_NAME}"
-
-if check_base_repo_ready "${BASE_REPO_URL}"; then
-  log_info "Base repo is ready — cloning ${BASE_REPO_URL}"
-  clone_base_repo "${BASE_REPO_URL}" "${SRC_DIR}"
-  log_info "Source tree from base repo: ${SRC_DIR}"
-else
-  log_warn "Base repo '${BASE_REPO_NAME}' not yet populated (READY sentinel missing)"
-  log_info "Falling back to vanilla kernel tarball"
-  fetch_vanilla_fallback "${SRC_DIR}"
-  log_info "Source tree from kernel.org: ${SRC_DIR}"
+if [[ -e "${SRC_DIR}" ]]; then
+  die "Existing source path ${SRC_DIR} is not a verified Git checkout; refusing to reuse it"
 fi
+
+log_info "Fetching only the canonical, commit-pinned Linux stable source"
+fetch_vanilla_fallback "${SRC_DIR}"
+log_info "Verified pinned vanilla source tree: ${SRC_DIR} (${expected_commit})"
