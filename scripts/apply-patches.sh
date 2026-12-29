@@ -35,9 +35,10 @@ if ! grep -q '^patch_format=tree-diff$' "${PATCHES_DIR}/VERSION"; then
 fi
 
 EXPECTED_BASE_TREE="$(sed -n 's/^base_tree=//p' "${PATCHES_DIR}/VERSION")"
+EXPECTED_SOURCE_TREE="$(sed -n 's/^source_tree=//p' "${PATCHES_DIR}/VERSION")"
 KERNEL_VERSION="$(sed -n 's/^kernel_version=//p' "${PATCHES_DIR}/VERSION")"
-if [[ -z "${EXPECTED_BASE_TREE}" || -z "${KERNEL_VERSION}" ]]; then
-  die "Patch provenance lacks base_tree or kernel_version"
+if [[ -z "${EXPECTED_BASE_TREE}" || -z "${EXPECTED_SOURCE_TREE}" || -z "${KERNEL_VERSION}" ]]; then
+  die "Patch provenance lacks base_tree, source_tree, or kernel_version"
 fi
 
 log_step "apply-patches" "Applying exact XanMod tree delta to ${SRC_DIR}"
@@ -85,6 +86,10 @@ fi
 log_info "Checking aggregate tree delta"
 git apply --check "${PATCH_FILES[0]}"
 git apply --index "${PATCH_FILES[0]}"
+ACTUAL_SOURCE_TREE="$(git write-tree)"
+if [[ "${ACTUAL_SOURCE_TREE}" != "${EXPECTED_SOURCE_TREE}" ]]; then
+  die "Applied tree does not match verified XanMod HEAD (expected ${EXPECTED_SOURCE_TREE}, got ${ACTUAL_SOURCE_TREE}); refusing to continue"
+fi
 git commit -q -m "XanMod ${KERNEL_VERSION}: apply verified upstream tree delta"
 git commit --allow-empty -q -m "${MARKER}: ${KERNEL_VERSION}"
 
