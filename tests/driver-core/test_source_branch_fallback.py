@@ -48,6 +48,9 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertLess(email_config, apply_step)
         self.assertLess(name_config, apply_step)
         self.assertIn("git apply --check", script)
+        self.assertIn('ACTUAL_SOURCE_TREE="$(git write-tree)"', script)
+        self.assertIn('EXPECTED_SOURCE_TREE="$(sed -n \'s/^source_tree=//p\' "${PATCHES_DIR}/VERSION")"', script)
+        self.assertIn("Applied tree does not match verified XanMod HEAD", script)
         self.assertNotIn("git am ", script)
         self.assertIn("patch_format=tree-diff", script)
 
@@ -67,6 +70,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertIn('git diff --binary --full-index --no-ext-diff "${BASE_COMMIT}" HEAD --', script)
         self.assertIn("patch_format=tree-diff", script)
         self.assertIn("source_head=${SOURCE_HEAD}", script)
+        self.assertIn("source_tree=${SOURCE_TREE}", script)
         self.assertNotIn("git format-patch", script)
 
     def test_aggregate_tree_delta_reproduces_merge_and_revert_final_state(self):
