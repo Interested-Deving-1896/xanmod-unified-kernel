@@ -90,6 +90,7 @@ if [[ "$(git rev-parse "${MERGE_BASE}^{commit}")" != "${BASE_COMMIT}" ]]; then
   die "XanMod branch does not descend from exact base tag ${BASE_TAG}; refusing to generate a mismatched source delta"
 fi
 SOURCE_HEAD="$(git rev-parse HEAD)"
+SOURCE_TREE="$(git rev-parse "HEAD^{tree}")"
 BASE_TREE="$(git rev-parse "${BASE_COMMIT}^{tree}")"
 log_info "Verified exact vanilla stable tag and ancestry: ${BASE_TAG} (${BASE_COMMIT})"
 
@@ -115,6 +116,7 @@ merge_base=${MERGE_BASE}
 base_commit=${BASE_COMMIT}
 base_tree=${BASE_TREE}
 source_head=${SOURCE_HEAD}
+source_tree=${SOURCE_TREE}
 patch_format=tree-diff
 patch_count=${PATCH_COUNT}
 generated_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
