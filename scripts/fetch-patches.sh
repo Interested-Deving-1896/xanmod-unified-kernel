@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# fetch-patches.sh — fetch XanMod patch series from upstream
+# fetch-patches.sh — capture the exact final XanMod source-tree delta
 #
 # Strategy:
-#   1. Clone/update gitlab.com/xanmod/linux (primary)
-#   2. Fall back to github.com/xanmod/linux if GitLab is unreachable
-#   3. Fetch the exact vanilla stable tag from the Linux stable repository
-#   4. Verify the XanMod branch descends from that exact tag
-#   5. Generate a patch series via git format-patch
-#   6. Write VERSION metadata
+#   1. Clone/update the official XanMod branch (GitLab primary, GitHub fallback)
+#   2. Fetch the exact vanilla stable tag from the independent Linux stable repo
+#   3. Verify that the exact stable commit is an ancestor of XanMod HEAD
+#   4. Export the final tree delta (not a linearized commit series)
+#   5. Record source/base commit and tree provenance in VERSION
+#
+# A format-patch series is intentionally not used: XanMod history contains
+# upstream stable merge commits and later reverts. Linearizing only non-merge
+# commits can omit merge-introduced context and make otherwise valid patches
+# fail against the exact stable tarball. The tree delta represents HEAD exactly.
 
 set -euo pipefail
 
@@ -36,7 +40,6 @@ clone_or_update() {
     git -C "${dest}" fetch --depth=200 origin "${branch}" 2>&1 | tail -3
     git -C "${dest}" checkout -B "${branch}" "origin/${branch}"
   else
-    log_info "Cloning XanMod from ${url} (branch: ${branch})"
     git clone --depth=200 --branch "${branch}" "${url}" "${dest}"
   fi
 }
@@ -58,8 +61,7 @@ KERNEL_VERSION="$(kernel_version_from_makefile Makefile)" \
 XANMOD_VERSION="$(xanmod_version_from_makefile Makefile)"
 log_info "Kernel version: ${KERNEL_VERSION}, XanMod version: ${XANMOD_VERSION}"
 
-# XanMod's remote contains the patched branch, not vanilla stable release tags.
-# Fetch the exact tag from the independently maintained Linux stable repository.
+# Fetch the exact vanilla base tag from the independent Linux stable repository.
 BASE_TAG="v${KERNEL_VERSION}"
 if ! git show-ref --verify --quiet "refs/tags/${BASE_TAG}"; then
   log_info "Fetching exact vanilla base tag ${BASE_TAG} from ${VANILLA_REPO}"
@@ -85,18 +87,23 @@ BASE_COMMIT="$(git rev-parse "${BASE_TAG}^{commit}")" \
 MERGE_BASE="$(git merge-base HEAD "${BASE_COMMIT}")" \
   || die "No merge-base exists between XanMod HEAD and ${BASE_TAG}"
 if [[ "$(git rev-parse "${MERGE_BASE}^{commit}")" != "${BASE_COMMIT}" ]]; then
-  die "XanMod branch does not descend from exact base tag ${BASE_TAG}; refusing to generate a mismatched patch series"
+  die "XanMod branch does not descend from exact base tag ${BASE_TAG}; refusing to generate a mismatched source delta"
 fi
-log_info "Verified exact vanilla stable tag and merge-base: ${BASE_TAG} (${BASE_COMMIT})"
+SOURCE_HEAD="$(git rev-parse HEAD)"
+BASE_TREE="$(git rev-parse "${BASE_COMMIT}^{tree}")"
+log_info "Verified exact vanilla stable tag and ancestry: ${BASE_TAG} (${BASE_COMMIT})"
 
-log_info "Generating patch series from ${MERGE_BASE:0:12} to HEAD"
+# Export the final tree state. This intentionally includes the net effect of
+# merge commits and excludes changes later reverted on the upstream branch.
+log_info "Generating exact tree delta from ${BASE_COMMIT:0:12} to ${SOURCE_HEAD:0:12}"
 rm -f "${PATCHES_DIR}"/*.patch
-PATCH_COUNT="$(git format-patch \
-  --output-directory="${PATCHES_DIR}" \
-  --no-signature \
-  --zero-commit \
-  "${MERGE_BASE}..HEAD" | wc -l)"
-log_info "Generated ${PATCH_COUNT} patches in ${PATCHES_DIR}/"
+PATCH_FILE="${PATCHES_DIR}/0001-xanmod-tree-delta.patch"
+git diff --binary --full-index --no-ext-diff "${BASE_COMMIT}" HEAD -- > "${PATCH_FILE}"
+if [[ ! -s "${PATCH_FILE}" ]]; then
+  die "XanMod HEAD has no source-tree delta from exact base ${BASE_TAG}; refusing an empty patch"
+fi
+PATCH_COUNT=1
+log_info "Generated exact tree delta: ${PATCH_FILE}"
 
 cat > "${PATCHES_DIR}/VERSION" << EOF
 xanmod_branch=${XANMOD_BRANCH}
@@ -105,6 +112,10 @@ xanmod_version=${XANMOD_VERSION}
 base_tag=${BASE_TAG}
 vanilla_repo=${VANILLA_REPO}
 merge_base=${MERGE_BASE}
+base_commit=${BASE_COMMIT}
+base_tree=${BASE_TREE}
+source_head=${SOURCE_HEAD}
+patch_format=tree-diff
 patch_count=${PATCH_COUNT}
 generated_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 EOF
