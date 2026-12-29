@@ -28,6 +28,10 @@ on:
         required: false
         default: '7.3'  # Last verified official XanMod branch (2026-12-27)
         
+concurrency:
+  group: xanmod-build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 env:
   GITHUB_ORG: Interested-Deving-1896
 
