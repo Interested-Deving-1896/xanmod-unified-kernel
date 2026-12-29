@@ -78,12 +78,16 @@ if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
     || die "Could not complete XanMod branch history; refusing an unverified patch base"
 fi
 
-MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}")" \
+# Annotated tags resolve to tag-object IDs unless explicitly peeled. Compare
+# commit IDs so the ancestry check is against the signed tag's target commit.
+BASE_COMMIT="$(git rev-parse "${BASE_TAG}^{commit}")" \
+  || die "Could not resolve vanilla stable tag ${BASE_TAG} to a commit"
+MERGE_BASE="$(git merge-base HEAD "${BASE_COMMIT}")" \
   || die "No merge-base exists between XanMod HEAD and ${BASE_TAG}"
-if [[ "$(git rev-parse "${MERGE_BASE}")" != "$(git rev-parse "${BASE_TAG}")" ]]; then
+if [[ "$(git rev-parse "${MERGE_BASE}^{commit}")" != "${BASE_COMMIT}" ]]; then
   die "XanMod branch does not descend from exact base tag ${BASE_TAG}; refusing to generate a mismatched patch series"
 fi
-log_info "Verified exact vanilla stable tag and merge-base: ${BASE_TAG} (${MERGE_BASE})"
+log_info "Verified exact vanilla stable tag and merge-base: ${BASE_TAG} (${BASE_COMMIT})"
 
 log_info "Generating patch series from ${MERGE_BASE:0:12} to HEAD"
 rm -f "${PATCHES_DIR}"/*.patch
