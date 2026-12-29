@@ -43,6 +43,12 @@ if [[ ! -d ".git" ]]; then
   git commit -q -m "vanilla kernel source"
 fi
 
+# git am creates commits even when the source tree was cloned from a base repo.
+# Configure a deterministic, repository-local identity for both cloned and
+# tarball-initialized source trees; never rely on the runner's global identity.
+git config user.email "${GIT_COMMITTER_EMAIL:-build@xanmod-unified-kernel}"
+git config user.name "${GIT_COMMITTER_NAME:-xanmod-unified-kernel build}"
+
 # Check if patches already applied by looking for a marker commit
 MARKER="xanmod-patches-applied"
 if git log --oneline --grep="${MARKER}" | grep -q .; then
