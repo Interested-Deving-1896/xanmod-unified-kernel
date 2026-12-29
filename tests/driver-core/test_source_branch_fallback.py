@@ -37,6 +37,15 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         source = DETECT_SCRIPT.read_text(encoding="utf-8")
         self.assertNotRegex(source, r'amd64\)\s+echo "x86_64"')
 
+    def test_patch_application_configures_identity_for_cloned_and_tarball_sources(self):
+        script = (ROOT / "scripts/apply-patches.sh").read_text(encoding="utf-8")
+        email_config = script.index('git config user.email "${GIT_COMMITTER_EMAIL:-build@xanmod-unified-kernel}"')
+        name_config = script.index('git config user.name "${GIT_COMMITTER_NAME:-xanmod-unified-kernel build}"')
+        patch_apply = script.index("git am --no-gpg-sign")
+        self.assertLess(email_config, patch_apply)
+        self.assertLess(name_config, patch_apply)
+        self.assertGreater(email_config, script.index('if [[ ! -d ".git" ]]'))
+
     def test_patch_version_is_resolved_before_base_source_fetch(self):
         build_script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
         patch_fetch = build_script.index('bash "${SCRIPT_DIR}/fetch-patches.sh"')
