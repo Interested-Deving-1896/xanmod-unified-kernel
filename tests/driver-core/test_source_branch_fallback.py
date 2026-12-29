@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,23 +38,20 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         source = DETECT_SCRIPT.read_text(encoding="utf-8")
         self.assertNotRegex(source, r'amd64\)\s+echo "x86_64"')
 
-    def test_patch_application_configures_identity_for_cloned_and_tarball_sources(self):
+    def test_patch_application_configures_identity_and_checks_exact_base_tree(self):
         script = (ROOT / "scripts/apply-patches.sh").read_text(encoding="utf-8")
         email_config = script.index('git config user.email "${GIT_COMMITTER_EMAIL:-build@xanmod-unified-kernel}"')
         name_config = script.index('git config user.name "${GIT_COMMITTER_NAME:-xanmod-unified-kernel build}"')
-        patch_apply = script.index("git am --no-gpg-sign")
-        self.assertLess(email_config, patch_apply)
-        self.assertLess(name_config, patch_apply)
-        self.assertGreater(email_config, script.index('if [[ ! -d ".git" ]]'))
+        apply_step = script.index('git apply --index "${PATCH_FILES[0]}"')
+        base_check = script.index("Source tree does not match verified vanilla base tree")
+        self.assertLess(base_check, apply_step)
+        self.assertLess(email_config, apply_step)
+        self.assertLess(name_config, apply_step)
+        self.assertIn("git apply --check", script)
+        self.assertNotIn("git am ", script)
+        self.assertIn("patch_format=tree-diff", script)
 
-    def test_patch_version_is_resolved_before_base_source_fetch(self):
-        build_script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
-        patch_fetch = build_script.index('bash "${SCRIPT_DIR}/fetch-patches.sh"')
-        base_fetch = build_script.index('bash "${SCRIPT_DIR}/fetch-base.sh"')
-        self.assertLess(patch_fetch, base_fetch)
-        self.assertIn('[[ "${SKIP_FETCH}" == "0" ]] || [[ ! -f "${PATCHES_DIR}/VERSION" ]]', build_script)
-
-    def test_patch_fetch_uses_independent_vanilla_stable_tag_remote(self):
+    def test_patch_fetch_uses_exact_stable_tag_and_exports_final_tree_delta(self):
         script = (ROOT / "scripts/fetch-patches.sh").read_text(encoding="utf-8")
         self.assertIn('BASE_TAG="v${KERNEL_VERSION}"', script)
         self.assertIn('VANILLA_REPO="${VANILLA_REPO:-https://github.com/gregkh/linux.git}"', script)
@@ -65,12 +63,70 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertIn('git merge-base HEAD "${BASE_COMMIT}"', script)
         self.assertIn('!= "${BASE_COMMIT}"', script)
         self.assertIn("does not descend from exact base tag", script)
-        self.assertNotIn("using oldest reachable commit", script)
-        self.assertNotIn('BASE_TAG="v${KERNEL_VERSION_MAJOR}.${KERNEL_VERSION_MINOR}"', script)
+        self.assertIn('BASE_TREE="$(git rev-parse "${BASE_COMMIT}^{tree}")"', script)
+        self.assertIn('git diff --binary --full-index --no-ext-diff "${BASE_COMMIT}" HEAD --', script)
+        self.assertIn("patch_format=tree-diff", script)
+        self.assertIn("source_head=${SOURCE_HEAD}", script)
+        self.assertNotIn("git format-patch", script)
 
+    def test_aggregate_tree_delta_reproduces_merge_and_revert_final_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            upstream = root / "upstream"
+            replay = root / "replay"
+            upstream.mkdir()
+            replay.mkdir()
+
+            def git(cwd, *args):
+                return subprocess.run(
+                    ["git", *args], cwd=cwd, check=True,
+                    capture_output=True, text=True,
+                ).stdout.strip()
+
+            git(upstream, "init", "-q", "-b", "main")
+            git(upstream, "config", "user.name", "test")
+            git(upstream, "config", "user.email", "test@example.invalid")
+            (upstream / "base.txt").write_text("base\n", encoding="utf-8")
+            git(upstream, "add", "base.txt")
+            git(upstream, "commit", "-q", "-m", "base")
+            base = git(upstream, "rev-parse", "HEAD")
+
+            git(upstream, "checkout", "-q", "-b", "upstream-side")
+            (upstream / "merged.txt").write_text("merged upstream content\n", encoding="utf-8")
+            git(upstream, "add", "merged.txt")
+            git(upstream, "commit", "-q", "-m", "upstream merge-side change")
+            git(upstream, "checkout", "-q", "main")
+            git(upstream, "merge", "-q", "--no-ff", "upstream-side", "-m", "merge upstream")
+            (upstream / "base.txt").write_text("temporary XanMod change\n", encoding="utf-8")
+            git(upstream, "commit", "-qam", "temporary patch")
+            (upstream / "base.txt").write_text("base\n", encoding="utf-8")
+            git(upstream, "commit", "-qam", "revert temporary patch")
+            head = git(upstream, "rev-parse", "HEAD")
+
+            patch = git(upstream, "diff", "--binary", "--full-index", base, head, "--")
+            (replay / "base.txt").write_text("base\n", encoding="utf-8")
+            (replay / "base.txt").chmod(0o644)
+            git(replay, "init", "-q", "-b", "main")
+            git(replay, "config", "user.name", "test")
+            git(replay, "config", "user.email", "test@example.invalid")
+            git(replay, "add", "base.txt")
+            git(replay, "commit", "-q", "-m", "base")
+            patch_file = root / "tree-delta.patch"
+            patch_file.write_text(patch, encoding="utf-8")
+            git(replay, "apply", "--index", str(patch_file))
+            git(replay, "commit", "-q", "-m", "apply final tree delta")
+            expected_tree = git(upstream, "rev-parse", f"{head}^{{tree}}")
+            actual_tree = git(replay, "rev-parse", "HEAD^{tree}")
+            self.assertEqual(actual_tree, expected_tree)
+
+    def test_patch_version_is_resolved_before_base_source_fetch(self):
+        build_script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
+        patch_fetch = build_script.index('bash "${SCRIPT_DIR}/fetch-patches.sh"')
+        base_fetch = build_script.index('bash "${SCRIPT_DIR}/fetch-base.sh"')
+        self.assertLess(patch_fetch, base_fetch)
+        self.assertIn('[[ "${SKIP_FETCH}" == "0" ]] || [[ ! -f "${PATCHES_DIR}/VERSION" ]]', build_script)
 
     def test_kernel_version_parser_handles_makefile_whitespace_and_xanmod_suffix(self):
-        import tempfile
         with tempfile.TemporaryDirectory() as directory:
             makefile = Path(directory) / "Makefile"
             makefile.write_text(
@@ -89,7 +145,6 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
             self.assertEqual(result.stdout.splitlines(), ["7.3.11", "2"])
 
     def test_kernel_version_parser_rejects_missing_fields(self):
-        import tempfile
         with tempfile.TemporaryDirectory() as directory:
             makefile = Path(directory) / "Makefile"
             makefile.write_text("VERSION = 7\nPATCHLEVEL = 3\n", encoding="utf-8")
@@ -104,7 +159,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         script = (ROOT / "scripts/fetch-patches.sh").read_text(encoding="utf-8")
         self.assertIn('source "${SCRIPT_DIR}/lib/kernel-version.sh"', script)
         self.assertIn('KERNEL_VERSION="$(kernel_version_from_makefile Makefile)"', script)
-        self.assertNotIn("grep -m1 '^VERSION\\\\s*='", script)
+        self.assertNotIn("grep -m1 '^VERSION\\s*='", script)
 
     def test_build_entrypoints_default_to_verified_upstream_branch(self):
         required = {
