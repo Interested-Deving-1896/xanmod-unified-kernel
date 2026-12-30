@@ -51,9 +51,9 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
 
     def test_kernel_config_starts_from_arch_defconfig_and_keeps_modules_enabled(self):
         script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
-        config_seed = script.index('defconfig')
+        config_seed = script.index('} defconfig')
         base_fragment = script.index('cat "${CONFIG_BASE}" >> .config')
-        olddefconfig = script.index(' olddefconfig')
+        olddefconfig = script.index(' olddefconfig', base_fragment)
         self.assertLess(config_seed, base_fragment)
         self.assertLess(base_fragment, olddefconfig)
         for distro in ("debian", "devuan", "ubuntu"):
