@@ -143,8 +143,8 @@ make -j1 \
   bindeb-pkg
 
 # move .deb files to output dir
-find "${BUILD_DIR}" -maxdepth 1 -name "*.deb" -exec mv {} "${OUTPUT_DIR}/" \\;
-find "${BUILD_DIR}" -maxdepth 1 -name "*.changes" -exec mv {} "${OUTPUT_DIR}/" \\;
+find "${BUILD_DIR}" -maxdepth 1 -name "*.deb" -exec mv {} "${OUTPUT_DIR}/" \;
+find "${BUILD_DIR}" -maxdepth 1 -name "*.changes" -exec mv {} "${OUTPUT_DIR}/" \;
 
 log_info "Packages written to ${OUTPUT_DIR}/"
 ls -lh "${OUTPUT_DIR}/"*.deb
