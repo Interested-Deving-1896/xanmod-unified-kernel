@@ -52,7 +52,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
     def test_packaging_install_phase_is_serial_after_parallel_kernel_build(self):
         script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
         parallel_build = script.index('make -j"${JOBS}"')
-        build_targets = script.index('"\${BUILD_TARGETS[@]}"', parallel_build)
+        build_targets = script.index('"${BUILD_TARGETS[@]}"', parallel_build)
         serial_package = script.index("make -j1", build_targets)
         package_target = script.index("bindeb-pkg", serial_package)
         self.assertLess(parallel_build, build_targets)
@@ -66,7 +66,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertIn('BUILD_TARGETS=(all modules)', script)
         self.assertIn('if [[ "${KARCH}" != "x86" ]]; then', script)
         self.assertIn('BUILD_TARGETS+=(dtbs)', script)
-        self.assertIn('"\${BUILD_TARGETS[@]}"', script)
+        self.assertIn('"${BUILD_TARGETS[@]}"', script)
         self.assertNotIn('all modules dtbs', script)
 
     def test_patch_application_configures_identity_and_checks_exact_base_tree(self):
