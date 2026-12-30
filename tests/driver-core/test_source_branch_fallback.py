@@ -49,6 +49,16 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertLess(export_kernel_arch, package_build)
         self.assertIn('KARCH="$(karch_for "${ARCH}")"', script)
 
+    def test_kernel_config_starts_from_arch_defconfig_and_keeps_modules_enabled(self):
+        script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
+        config_seed = script.index('defconfig')
+        base_fragment = script.index('cat "${CONFIG_BASE}" >> .config')
+        olddefconfig = script.index(' olddefconfig')
+        self.assertLess(config_seed, base_fragment)
+        self.assertLess(base_fragment, olddefconfig)
+        self.assertIn('CONFIG_MODULES=y', (ROOT / "configs/debian/config.base").read_text(encoding="utf-8"))
+        self.assertIn("olddefconfig alone on a missing/empty .config", script)
+
     def test_packaging_install_phase_is_serial_after_parallel_kernel_build(self):
         script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
         parallel_build = script.index('make -j"${JOBS}"')
