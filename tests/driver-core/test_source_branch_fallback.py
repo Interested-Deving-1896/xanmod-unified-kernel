@@ -56,7 +56,9 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         olddefconfig = script.index(' olddefconfig')
         self.assertLess(config_seed, base_fragment)
         self.assertLess(base_fragment, olddefconfig)
-        self.assertIn('CONFIG_MODULES=y', (ROOT / "configs/debian/config.base").read_text(encoding="utf-8"))
+        for distro in ("debian", "devuan", "ubuntu"):
+            with self.subTest(distro=distro):
+                self.assertIn('CONFIG_MODULES=y', (ROOT / "configs" / distro / "config.base").read_text(encoding="utf-8"))
         self.assertIn("olddefconfig alone on a missing/empty .config", script)
 
     def test_packaging_install_phase_is_serial_after_parallel_kernel_build(self):
