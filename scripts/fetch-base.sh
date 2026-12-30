@@ -1,116 +1,75 @@
 #!/usr/bin/env bash
-# fetch-base.sh — fetch the distro kernel base source tree
+# fetch-base.sh — materialise the exact vanilla source tree used by XanMod provenance
 #
-# Checks whether a {distro}-{arch}-kernel-base repo exists and has content.
-# If populated, clones it as the source tree (preferred path).
-# If not yet populated, falls back to fetching a vanilla kernel tarball
-# matching the XanMod target version.
-#
-# The base repo readiness check: looks for a sentinel file "READY" at repo root.
+# Per-distro kernel-base repositories and kernel.org release tarballs are not
+# interchangeable with the Git tree of the signed stable tag. The aggregate
+# XanMod delta is pinned to that Git tree, so every build must start from it.
+# fetch-patches.sh runs first and populates .cache/xanmod-linux plus patches/VERSION.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-
 source "${SCRIPT_DIR}/lib/log.sh"
 
 DISTRO="${DISTRO:-debian}"
 ARCH="${ARCH:-amd64}"
-XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"
-GITHUB_ORG="${GITHUB_ORG:-Interested-Deving-1896}"
-GH_TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
-
 BUILD_DIR="${BUILD_DIR:-${REPO_ROOT}/build/${DISTRO}/${ARCH}}"
 SRC_DIR="${SRC_DIR:-${BUILD_DIR}/src}"
 CACHE_DIR="${CACHE_DIR:-${REPO_ROOT}/.cache}"
+XANMOD_CACHE="${XANMOD_CACHE:-${CACHE_DIR}/xanmod-linux}"
+VERSION_FILE="${PATCHES_DIR:-${REPO_ROOT}/patches}/VERSION"
 
-BASE_REPO_NAME="${DISTRO}-${ARCH}-kernel-base"
-BASE_REPO_URL="https://github.com/${GITHUB_ORG}/${BASE_REPO_NAME}.git"
+log_step "fetch-base" "Materialising exact vanilla source for ${DISTRO}/${ARCH}"
 
-mkdir -p "${BUILD_DIR}" "${CACHE_DIR}"
-
-# ── check base repo readiness ─────────────────────────────────────────────────
-check_base_repo_ready() {
-  local url="$1"
-  # Use gh API to check for READY sentinel file (avoids full clone for readiness check)
-  if [[ -n "${GH_TOKEN}" ]]; then
-    local api_url="https://api.github.com/repos/${GITHUB_ORG}/${BASE_REPO_NAME}/contents/READY"
-    local http_code
-    http_code="$(curl -s -o /dev/null -w "%{http_code}" \
-      -H "Authorization: token ${GH_TOKEN}" \
-      -H "Accept: application/vnd.github.v3+json" \
-      "${api_url}")"
-    [[ "${http_code}" == "200" ]]
-  else
-    # Without token, try a shallow clone and check
-    git ls-remote --exit-code "${url}" HEAD &>/dev/null
-  fi
-}
-
-# ── clone base repo ───────────────────────────────────────────────────────────
-clone_base_repo() {
-  local url="$1"
-  local dest="$2"
-
-  if [[ -n "${GH_TOKEN}" ]]; then
-    # Inject token into URL for authenticated clone
-    local auth_url="${url/https:\/\//https:\/\/${GH_TOKEN}@}"
-    git clone --depth=1 "${auth_url}" "${dest}"
-  else
-    git clone --depth=1 "${url}" "${dest}"
-  fi
-}
-
-# ── fallback: fetch vanilla kernel tarball ────────────────────────────────────
-fetch_vanilla_fallback() {
-  local dest="$1"
-
-  # Read target version from XanMod VERSION file if available
-  local version_file="${REPO_ROOT}/patches/VERSION"
-  if [[ -f "${version_file}" ]]; then
-    KERNEL_VERSION="$(grep kernel_version "${version_file}" | cut -d= -f2)"
-  else
-    # Default to a known-good version; will be overridden by fetch-patches
-    KERNEL_VERSION="${KERNEL_VERSION:-6.12.0}"
-  fi
-
-  local major_minor="${KERNEL_VERSION%.*}"
-  local major="${KERNEL_VERSION%%.*}"
-  local tarball_url="https://cdn.kernel.org/pub/linux/kernel/v${major}.x/linux-${KERNEL_VERSION}.tar.xz"
-  local tarball_cache="${CACHE_DIR}/linux-${KERNEL_VERSION}.tar.xz"
-
-  log_info "Fetching vanilla kernel ${KERNEL_VERSION} from kernel.org"
-
-  if [[ ! -f "${tarball_cache}" ]]; then
-    curl -fL --progress-bar "${tarball_url}" -o "${tarball_cache}" \
-      || die "Failed to download ${tarball_url}"
-  else
-    log_info "Using cached tarball: ${tarball_cache}"
-  fi
-
-  log_info "Extracting to ${dest}"
-  mkdir -p "${dest}"
-  tar -xf "${tarball_cache}" --strip-components=1 -C "${dest}"
-}
-
-# ── main ──────────────────────────────────────────────────────────────────────
-log_step "fetch-base" "Resolving source tree for ${DISTRO}/${ARCH}"
-
-if [[ -d "${SRC_DIR}/.git" ]] || [[ -f "${SRC_DIR}/Makefile" ]]; then
-  log_info "Source tree already present at ${SRC_DIR} — skipping fetch"
-  exit 0
+if [[ ! -f "${VERSION_FILE}" ]]; then
+  die "Patch provenance file missing: ${VERSION_FILE} — run fetch-patches.sh first"
+fi
+if [[ ! -d "${XANMOD_CACHE}/.git" ]]; then
+  die "Verified XanMod Git cache missing: ${XANMOD_CACHE} — run fetch-patches.sh first"
 fi
 
-log_info "Checking base repo: ${BASE_REPO_NAME}"
-
-if check_base_repo_ready "${BASE_REPO_URL}"; then
-  log_info "Base repo is ready — cloning ${BASE_REPO_URL}"
-  clone_base_repo "${BASE_REPO_URL}" "${SRC_DIR}"
-  log_info "Source tree from base repo: ${SRC_DIR}"
-else
-  log_warn "Base repo '${BASE_REPO_NAME}' not yet populated (READY sentinel missing)"
-  log_info "Falling back to vanilla kernel tarball"
-  fetch_vanilla_fallback "${SRC_DIR}"
-  log_info "Source tree from kernel.org: ${SRC_DIR}"
+BASE_COMMIT="$(sed -n 's/^base_commit=//p' "${VERSION_FILE}")"
+EXPECTED_BASE_TREE="$(sed -n 's/^base_tree=//p' "${VERSION_FILE}")"
+BASE_TAG="$(sed -n 's/^base_tag=//p' "${VERSION_FILE}")"
+if [[ -z "${BASE_COMMIT}" || -z "${EXPECTED_BASE_TREE}" || -z "${BASE_TAG}" ]]; then
+  die "Patch provenance lacks base_commit, base_tree, or base_tag"
 fi
+
+if ! git -C "${XANMOD_CACHE}" cat-file -e "${BASE_COMMIT}^{tree}" 2>/dev/null; then
+  die "Verified base commit ${BASE_COMMIT} is absent from XanMod cache"
+fi
+CACHE_BASE_TREE="$(git -C "${XANMOD_CACHE}" rev-parse "${BASE_COMMIT}^{tree}")"
+if [[ "${CACHE_BASE_TREE}" != "${EXPECTED_BASE_TREE}" ]]; then
+  die "Cached stable tag tree mismatch (expected ${EXPECTED_BASE_TREE}, got ${CACHE_BASE_TREE})"
+fi
+
+mkdir -p "${BUILD_DIR}"
+if [[ -e "${SRC_DIR}" ]]; then
+  if [[ -d "${SRC_DIR}/.git" ]]; then
+    EXISTING_TREE="$(git -C "${SRC_DIR}" rev-parse 'HEAD^{tree}' 2>/dev/null || true)"
+    if [[ "${EXISTING_TREE}" == "${EXPECTED_BASE_TREE}" ]]; then
+      log_info "Existing source tree already matches exact vanilla base ${BASE_TAG}"
+      exit 0
+    fi
+  fi
+  die "Existing source directory ${SRC_DIR} is not the exact vanilla base tree; refusing to reuse or overwrite it"
+fi
+
+mkdir -p "${SRC_DIR}"
+log_info "Exporting signed stable tag ${BASE_TAG} (${BASE_COMMIT}) from verified Git cache"
+git -C "${XANMOD_CACHE}" archive --format=tar "${BASE_COMMIT}" | tar -xf - -C "${SRC_DIR}"
+
+# Recreate the Git tree object from the exported files and compare it before
+# any XanMod changes. Force-add ensures source files covered by upstream
+# .gitignore patterns are still represented in the tree comparison.
+git -C "${SRC_DIR}" init -q
+git -C "${SRC_DIR}" config user.email "build@xanmod-unified-kernel"
+git -C "${SRC_DIR}" config user.name "xanmod-unified-kernel build"
+git -C "${SRC_DIR}" add -f -A
+ACTUAL_BASE_TREE="$(git -C "${SRC_DIR}" write-tree)"
+if [[ "${ACTUAL_BASE_TREE}" != "${EXPECTED_BASE_TREE}" ]]; then
+  die "Exported stable source tree mismatch (expected ${EXPECTED_BASE_TREE}, got ${ACTUAL_BASE_TREE}); refusing to continue"
+fi
+git -C "${SRC_DIR}" commit -q -m "Vanilla Linux ${BASE_TAG}: verified source tree"
+log_info "Exact vanilla source tree verified: ${ACTUAL_BASE_TREE}"
