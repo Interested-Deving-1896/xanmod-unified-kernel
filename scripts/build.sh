@@ -97,6 +97,11 @@ if [[ -f "${CONFIG_XANMOD}" ]]; then
   cat "${CONFIG_XANMOD}" >> .config
 fi
 
+# The distro-facing ARCH (amd64/arm64/...) is used for config/output paths above.
+# Kernel packaging helpers spawn recursive make processes outside the original
+# command-line variable context, so export the kernel-native ARCH as well.
+export ARCH="${KARCH}"
+
 # resolve config (olddefconfig is non-interactive)
 make ARCH="${KARCH}" ${CROSS_COMPILE:+CROSS_COMPILE="${CROSS_COMPILE}"} olddefconfig
 
