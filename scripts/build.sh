@@ -117,13 +117,18 @@ export KDEB_PKGVERSION
 mkdir -p "${OUTPUT_DIR}"
 
 # Build the expensive compile targets with normal parallelism first.
+# x86 has no DTBS target; non-x86 architectures build DTBs before packaging.
 # Debian packaging invokes dtbs_install, whose per-file install -D rules can
 # race while creating shared destination directories on arm64. Keep that
 # packaging/install phase serial while reusing the already-built kernel objects.
+BUILD_TARGETS=(all modules)
+if [[ "${KARCH}" != "x86" ]]; then
+  BUILD_TARGETS+=(dtbs)
+fi
 make -j"${JOBS}" \
   ARCH="${KARCH}" \
   ${CROSS_COMPILE:+CROSS_COMPILE="${CROSS_COMPILE}"} \
-  all modules dtbs
+  "${BUILD_TARGETS[@]}"
 
 make -j1 \
   ARCH="${KARCH}" \
