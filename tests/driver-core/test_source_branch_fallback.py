@@ -126,6 +126,21 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
             actual_tree = git(replay, "rev-parse", "HEAD^{tree}")
             self.assertEqual(actual_tree, expected_tree)
 
+    def test_base_fetch_materialises_exact_verified_git_tree_not_distro_repo_or_tarball(self):
+        script = (ROOT / "scripts/fetch-base.sh").read_text(encoding="utf-8")
+        self.assertIn('VERSION_FILE="${PATCHES_DIR:-${REPO_ROOT}/patches}/VERSION"', script)
+        self.assertIn('XANMOD_CACHE="${XANMOD_CACHE:-${CACHE_DIR}/xanmod-linux}"', script)
+        self.assertIn('BASE_COMMIT="$(sed -n \'s/^base_commit=//p\' "${VERSION_FILE}")"', script)
+        self.assertIn('EXPECTED_BASE_TREE="$(sed -n \'s/^base_tree=//p\' "${VERSION_FILE}")"', script)
+        self.assertIn('git -C "${XANMOD_CACHE}" archive --format=tar "${BASE_COMMIT}"', script)
+        self.assertIn('git -C "${SRC_DIR}" add -f -A', script)
+        self.assertIn('ACTUAL_BASE_TREE="$(git -C "${SRC_DIR}" write-tree)"', script)
+        self.assertIn('"${ACTUAL_BASE_TREE}" != "${EXPECTED_BASE_TREE}"', script)
+        self.assertIn("Exported stable source tree mismatch", script)
+        self.assertNotIn("kernel.org", script)
+        self.assertNotIn("BASE_REPO_NAME", script)
+        self.assertNotIn("git clone --depth=1", script)
+
     def test_patch_version_is_resolved_before_base_source_fetch(self):
         build_script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
         patch_fetch = build_script.index('bash "${SCRIPT_DIR}/fetch-patches.sh"')
