@@ -49,6 +49,18 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertLess(export_kernel_arch, package_build)
         self.assertIn('KARCH="$(karch_for "${ARCH}")"', script)
 
+    def test_packaging_install_phase_is_serial_after_parallel_kernel_build(self):
+        script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
+        parallel_build = script.index('make -j"${JOBS}"')
+        build_targets = script.index("all modules dtbs", parallel_build)
+        serial_package = script.index("make -j1", build_targets)
+        package_target = script.index("bindeb-pkg", serial_package)
+        self.assertLess(parallel_build, build_targets)
+        self.assertLess(build_targets, serial_package)
+        self.assertLess(serial_package, package_target)
+        self.assertIn("dtbs_install", (ROOT / "scripts/build.sh").read_text(encoding="utf-8"))
+        self.assertIn("whose per-file install -D rules can", script)
+
     def test_patch_application_configures_identity_and_checks_exact_base_tree(self):
         script = (ROOT / "scripts/apply-patches.sh").read_text(encoding="utf-8")
         email_config = script.index('git config user.email "${GIT_COMMITTER_EMAIL:-build@xanmod-unified-kernel}"')
