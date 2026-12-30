@@ -73,7 +73,7 @@ else
   log_info "Skipping fetch-base (SKIP_FETCH=1 and ${SRC_DIR} exists)"
 fi
 
-# ── step 3: apply patches ─────────────────────────────────────────────────────
+# ── step 3: apply patches ────────────────────────────────────────────────────
 log_step "3/6" "Applying XanMod patches"
 bash "${SCRIPT_DIR}/apply-patches.sh"
 
@@ -82,7 +82,12 @@ log_step "4/6" "Configuring kernel for ${DISTRO}/${ARCH}"
 mkdir -p "${SRC_DIR}"
 cd "${SRC_DIR}"
 
-# merge distro config fragments
+# Seed .config from the upstream architecture defconfig before merging fragments.
+# olddefconfig alone on a missing/empty .config accepts Kconfig defaults, which
+# can silently disable CONFIG_MODULES and discard the intent of CONFIG_*=m.
+make ARCH="${KARCH}" ${CROSS_COMPILE:+CROSS_COMPILE="${CROSS_COMPILE}"} defconfig
+
+# merge distro config fragments on top of the architecture baseline
 CONFIG_BASE="${REPO_ROOT}/configs/${DISTRO}/config.base"
 CONFIG_ARCH="${REPO_ROOT}/configs/${DISTRO}/config.${ARCH}"
 CONFIG_XANMOD="${REPO_ROOT}/configs/xanmod-fragments/config.xanmod"
@@ -138,8 +143,8 @@ make -j1 \
   bindeb-pkg
 
 # move .deb files to output dir
-find "${BUILD_DIR}" -maxdepth 1 -name "*.deb" -exec mv {} "${OUTPUT_DIR}/" \;
-find "${BUILD_DIR}" -maxdepth 1 -name "*.changes" -exec mv {} "${OUTPUT_DIR}/" \;
+find "${BUILD_DIR}" -maxdepth 1 -name "*.deb" -exec mv {} "${OUTPUT_DIR}/" \\;
+find "${BUILD_DIR}" -maxdepth 1 -name "*.changes" -exec mv {} "${OUTPUT_DIR}/" \\;
 
 log_info "Packages written to ${OUTPUT_DIR}/"
 ls -lh "${OUTPUT_DIR}/"*.deb
