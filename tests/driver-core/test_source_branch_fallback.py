@@ -52,14 +52,22 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
     def test_packaging_install_phase_is_serial_after_parallel_kernel_build(self):
         script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
         parallel_build = script.index('make -j"${JOBS}"')
-        build_targets = script.index("all modules dtbs", parallel_build)
+        build_targets = script.index('"\${BUILD_TARGETS[@]}"', parallel_build)
         serial_package = script.index("make -j1", build_targets)
         package_target = script.index("bindeb-pkg", serial_package)
         self.assertLess(parallel_build, build_targets)
         self.assertLess(build_targets, serial_package)
         self.assertLess(serial_package, package_target)
-        self.assertIn("dtbs_install", (ROOT / "scripts/build.sh").read_text(encoding="utf-8"))
+        self.assertIn("dtbs_install", script)
         self.assertIn("whose per-file install -D rules can", script)
+
+    def test_x86_build_omits_unavailable_dtbs_target(self):
+        script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
+        self.assertIn('BUILD_TARGETS=(all modules)', script)
+        self.assertIn('if [[ "${KARCH}" != "x86" ]]; then', script)
+        self.assertIn('BUILD_TARGETS+=(dtbs)', script)
+        self.assertIn('"\${BUILD_TARGETS[@]}"', script)
+        self.assertNotIn('all modules dtbs', script)
 
     def test_patch_application_configures_identity_and_checks_exact_base_tree(self):
         script = (ROOT / "scripts/apply-patches.sh").read_text(encoding="utf-8")
