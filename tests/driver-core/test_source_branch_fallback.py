@@ -38,6 +38,17 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         source = DETECT_SCRIPT.read_text(encoding="utf-8")
         self.assertNotRegex(source, r'amd64\)\s+echo "x86_64"')
 
+    def test_build_exports_kernel_arch_before_packaging_subprocesses(self):
+        script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
+        target_arch = script.index("ARCH=\"${ARCH:-amd64}\"")
+        export_kernel_arch = script.index('export ARCH="${KARCH}"')
+        kernel_version = script.index('KERNEL_VERSION="$(make -s kernelversion)"')
+        package_build = script.index('bindeb-pkg')
+        self.assertLess(target_arch, export_kernel_arch)
+        self.assertLess(export_kernel_arch, kernel_version)
+        self.assertLess(export_kernel_arch, package_build)
+        self.assertIn('KARCH="$(karch_for "${ARCH}")"', script)
+
     def test_patch_application_configures_identity_and_checks_exact_base_tree(self):
         script = (ROOT / "scripts/apply-patches.sh").read_text(encoding="utf-8")
         email_config = script.index('git config user.email "${GIT_COMMITTER_EMAIL:-build@xanmod-unified-kernel}"')
