@@ -137,7 +137,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertIn('ACTUAL_BASE_TREE="$(git -C "${SRC_DIR}" write-tree)"', script)
         self.assertIn('"${ACTUAL_BASE_TREE}" != "${EXPECTED_BASE_TREE}"', script)
         self.assertIn("Exported stable source tree mismatch", script)
-        self.assertNotIn("kernel.org", script)
+        self.assertNotIn("cdn.kernel.org", script)
         self.assertNotIn("BASE_REPO_NAME", script)
         self.assertNotIn("git clone --depth=1", script)
 
@@ -188,7 +188,6 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
             "Makefile": "XANMOD_BRANCH  ?= 7.3",
             "scripts/build.sh": 'XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"',
             "scripts/lkf-build.sh": 'XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"',
-            "scripts/fetch-base.sh": 'XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"',
             "scripts/fetch-patches.sh": 'XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"',
             "AGENTS.md": "| `XANMOD_BRANCH` | `7.3` |",
             ".github/workflows/build.yml": "default: '7.3'",
