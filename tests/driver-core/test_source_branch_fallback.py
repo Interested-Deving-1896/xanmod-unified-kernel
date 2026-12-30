@@ -81,6 +81,19 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertIn('"${BUILD_TARGETS[@]}"', script)
         self.assertNotIn('all modules dtbs', script)
 
+
+    def test_package_output_moves_use_valid_find_exec_terminators(self):
+        script = (ROOT / "scripts/build.sh").read_text(encoding="utf-8")
+        self.assertIn('find "${BUILD_DIR}" -maxdepth 1 -name "*.deb" -exec mv {} "${OUTPUT_DIR}/" \\;', script)
+        self.assertIn('find "${BUILD_DIR}" -maxdepth 1 -name "*.changes" -exec mv {} "${OUTPUT_DIR}/" \\;', script)
+        self.assertNotIn('\\\\;', script)
+
+    def test_build_workflows_install_host_libc_development_headers(self):
+        for workflow in (".github/workflows/build.yml", ".github/workflows/release.yml"):
+            path = ROOT / workflow
+            if path.exists():
+                self.assertIn("libc6-dev", path.read_text(encoding="utf-8"))
+
     def test_patch_application_configures_identity_and_checks_exact_base_tree(self):
         script = (ROOT / "scripts/apply-patches.sh").read_text(encoding="utf-8")
         email_config = script.index('git config user.email "${GIT_COMMITTER_EMAIL:-build@xanmod-unified-kernel}"')
