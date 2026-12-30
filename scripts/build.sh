@@ -116,7 +116,16 @@ export KDEB_PKGVERSION
 
 mkdir -p "${OUTPUT_DIR}"
 
+# Build the expensive compile targets with normal parallelism first.
+# Debian packaging invokes dtbs_install, whose per-file install -D rules can
+# race while creating shared destination directories on arm64. Keep that
+# packaging/install phase serial while reusing the already-built kernel objects.
 make -j"${JOBS}" \
+  ARCH="${KARCH}" \
+  ${CROSS_COMPILE:+CROSS_COMPILE="${CROSS_COMPILE}"} \
+  all modules dtbs
+
+make -j1 \
   ARCH="${KARCH}" \
   ${CROSS_COMPILE:+CROSS_COMPILE="${CROSS_COMPILE}"} \
   KDEB_PKGVERSION="${KDEB_PKGVERSION}" \
