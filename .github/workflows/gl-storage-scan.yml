@@ -1,6 +1,11 @@
 name: GitLab Storage Scan
+
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   scan:
     runs-on: ubuntu-latest
@@ -12,80 +17,77 @@ jobs:
       - name: Scan all projects storage (all pages)
         run: |
           set -euo pipefail
+          pages_file="$RUNNER_TEMP/gitlab-project-pages.jsonl"
+          : > "$pages_file"
 
-          # Fetch all projects under openos-project recursively, all pages
-          PAGE=1
-          ALL_PROJECTS="[]"
-          while true; do
-            BATCH=$(curl -sf -H "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
-              "${GL_API}/groups/${GROUP_PATH}/projects?include_subgroups=true&per_page=100&page=${PAGE}&statistics=true&with_statistics=true")
-            COUNT=$(echo "${BATCH}" | python3 -c "import sys,json; print(len(json.load(sys.stdin)))")
-            echo "Page ${PAGE}: ${COUNT} projects"
-            if [ "${COUNT}" -eq 0 ]; then break; fi
-            ALL_PROJECTS=$(echo "${ALL_PROJECTS}${BATCH}" | python3 -c "
-import sys, json
-data = sys.stdin.read()
-# Split on the boundary between the two JSON arrays
-import re
-arrays = re.findall(r'\[.*?\]', data, re.DOTALL)
-combined = []
-for a in arrays:
-    try:
-        combined.extend(json.loads(a))
-    except:
-        pass
-print(json.dumps(combined))
-")
-            PAGE=$((PAGE + 1))
-            if [ "${PAGE}" -gt 20 ]; then break; fi  # safety cap
+          # Read-only, paginated scan. Keep the existing 20-page safety cap.
+          for page in $(seq 1 20); do
+            batch=$(curl --fail --silent --show-error \
+              -H "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
+              "${GL_API}/groups/${GROUP_PATH}/projects?include_subgroups=true&per_page=100&page=${page}&statistics=true&with_statistics=true")
+            count=$(printf '%s' "$batch" | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')
+            echo "Page ${page}: ${count} projects"
+            if [ "$count" -eq 0 ]; then
+              break
+            fi
+            printf '%s\\n' "$batch" >> "$pages_file"
           done
 
-          echo "${ALL_PROJECTS}" | python3 -c "
-import sys, json
+          python3 - "$pages_file" <<'PY'
+          import json
+          import sys
 
-projects = json.load(sys.stdin)
-print(f'Total projects found: {len(projects)}')
-print()
+          projects = []
+          with open(sys.argv[1], encoding="utf-8") as stream:
+              for line in stream:
+                  if line.strip():
+                      page = json.loads(line)
+                      if not isinstance(page, list):
+                          raise SystemExit("GitLab project page was not a JSON array")
+                      projects.extend(page)
 
-# Sort by repository storage descending
-def repo_size(p):
-    return p.get('statistics', {}).get('repository_size', 0)
+          def fmt(value):
+              if value >= 1073741824:
+                  return f"{value / 1073741824:.1f}G"
+              if value >= 1048576:
+                  return f"{value / 1048576:.1f}M"
+              if value >= 1024:
+                  return f"{value / 1024:.1f}K"
+              return f"{value}B"
 
-projects.sort(key=repo_size, reverse=True)
+          projects.sort(
+              key=lambda project: project.get("statistics", {}).get("repository_size", 0),
+              reverse=True,
+          )
+          print(f"Total projects found: {len(projects)}")
+          print()
+          print(f"{'Project':<70} {'Repo':>10} {'LFS':>10} {'Artifacts':>10} {'Total':>10}")
+          print("-" * 115)
 
-print(f'{'Project':<70} {'Repo':>10} {'LFS':>10} {'Artifacts':>10} {'Total':>10}')
-print('-' * 115)
+          totals = {"repository_size": 0, "lfs_objects_size": 0,
+                    "job_artifacts_size": 0, "storage_size": 0}
+          for project in projects:
+              stats = project.get("statistics") or {}
+              values = {key: int(stats.get(key, 0) or 0) for key in totals}
+              if values["storage_size"] == 0:
+                  continue
+              name = project.get("path_with_namespace", project.get("name", "?"))
+              if len(name) > 68:
+                  name = name[:65] + "..."
+              print(
+                  f"{name:<70} {fmt(values['repository_size']):>10} "
+                  f"{fmt(values['lfs_objects_size']):>10} "
+                  f"{fmt(values['job_artifacts_size']):>10} "
+                  f"{fmt(values['storage_size']):>10}"
+              )
+              for key, value in values.items():
+                  totals[key] += value
 
-total_repo = 0
-total_lfs = 0
-total_art = 0
-total_all = 0
-
-for p in projects:
-    s = p.get('statistics', {})
-    repo  = s.get('repository_size', 0)
-    lfs   = s.get('lfs_objects_size', 0)
-    art   = s.get('job_artifacts_size', 0)
-    total = s.get('storage_size', 0)
-    if total == 0:
-        continue
-    def fmt(b):
-        if b >= 1073741824: return f'{b/1073741824:.1f}G'
-        if b >= 1048576:    return f'{b/1048576:.1f}M'
-        if b >= 1024:       return f'{b/1024:.1f}K'
-        return f'{b}B'
-    name = p.get('path_with_namespace', p.get('name', '?'))
-    if len(name) > 68: name = name[:65] + '...'
-    print(f'{name:<70} {fmt(repo):>10} {fmt(lfs):>10} {fmt(art):>10} {fmt(total):>10}')
-    total_repo += repo
-    total_lfs  += lfs
-    total_art  += art
-    total_all  += total
-
-print('-' * 115)
-def fmt(b):
-    if b >= 1073741824: return f'{b/1073741824:.1f}G'
-    if b >= 1048576:    return f'{b/1048576:.1f}M'
-    return f'{b}B'
-print(f'{'TOTAL':<70} {fmt(total_repo):>10} {fmt(total_lfs):>10} {fmt(total_art):>10} {fmt(total_all):>10}')
-"
+          print("-" * 115)
+          print(
+              f"{'TOTAL':<70} {fmt(totals['repository_size']):>10} "
+              f"{fmt(totals['lfs_objects_size']):>10} "
+              f"{fmt(totals['job_artifacts_size']):>10} "
+              f"{fmt(totals['storage_size']):>10}"
+          )
+          PY
