@@ -62,7 +62,8 @@ fi
 XANMOD_HEAD="$(git rev-parse HEAD)"
 if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
   log_info "Fetching complete XanMod history before generating patches"
-  git fetch --unshallow --no-tags origin "${XANMOD_BRANCH}" \
+  git fetch --unshallow --no-tags origin \
+    "+refs/heads/${XANMOD_BRANCH}:refs/remotes/origin/${XANMOD_BRANCH}" \
     || die "Unable to fetch complete XanMod history"
   [[ "$(git rev-parse FETCH_HEAD)" == "${XANMOD_HEAD}" ]] \
     || die "XanMod branch moved while complete history was being fetched"
@@ -111,7 +112,8 @@ BASE_COMMIT="$(git rev-parse --verify "${BASE_TAG}^{commit}" 2>/dev/null)" \
 MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || true)"
 if [[ -z "${MERGE_BASE}" ]]; then
   log_info "Deepening XanMod history to verify the vanilla base ancestry"
-  git fetch --deepen=1000 origin "${XANMOD_BRANCH}" \
+  git fetch --deepen=1000 origin \
+    "+refs/heads/${XANMOD_BRANCH}:refs/remotes/origin/${XANMOD_BRANCH}" \
     || die "Unable to deepen XanMod history for base ancestry verification"
   MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || true)"
 fi
