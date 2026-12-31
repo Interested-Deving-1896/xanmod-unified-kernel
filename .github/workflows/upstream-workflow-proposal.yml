@@ -48,20 +48,21 @@ jobs:
       - name: Derive OSP-bound repo list from config
         run: |
           repos=$(python3 -c "
-import yaml
-data = yaml.safe_load(open('config/gitlab-subgroups.yml'))
-repos = []
-for sg in data.get('subgroups', {}).values():
-    repos.extend(sg.get('repos', []))
-print(' '.join(sorted(set(repos))))
-" 2>/dev/null || echo "")
-          echo "OSP_REPOS=${repos}" >> "$GITHUB_ENV"
-
-      - name: Propose new upstream workflows
-        env:
-          GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
-          SOURCE_OWNER: Interested-Deving-1896
-          TARGET_REPO: ${{ github.repository }}
-          REPO_FILTER: ${{ inputs.repo_filter || '' }}
-          DRY_RUN: ${{ inputs.dry_run || 'false' }}
-        run: bash scripts/upstream-workflow-proposal.sh
+            import yaml
+            data = yaml.safe_load(open('config/gitlab-subgroups.yml'))
+            repos = []
+            for sg in data.get('subgroups', {}).values():
+            repos.extend(sg.get('repos', []))
+            print(' '.join(sorted(set(repos))))
+            " 2>/dev/null || echo "")
+            echo "OSP_REPOS=${repos}" >> "$GITHUB_ENV"
+            
+            - name: Propose new upstream workflows
+            env:
+            GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+            SOURCE_OWNER: Interested-Deving-1896
+            TARGET_REPO: ${{ github.repository }}
+            REPO_FILTER: ${{ inputs.repo_filter || '' }}
+            DRY_RUN: ${{ inputs.dry_run || 'false' }}
+            run: bash scripts/upstream-workflow-proposal.sh
+            
