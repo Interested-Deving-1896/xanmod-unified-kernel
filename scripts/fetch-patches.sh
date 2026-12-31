@@ -62,11 +62,14 @@ fi
 XANMOD_HEAD="$(git rev-parse HEAD)"
 if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
   log_info "Fetching complete XanMod history before generating patches"
+  # Use the remote's configured branch refspec. Depth-limited clones can
+  # reject a later explicit ref lookup even though the branch was cloned.
   git fetch --unshallow --no-tags origin \
-    "+refs/heads/${XANMOD_BRANCH}:refs/remotes/origin/${XANMOD_BRANCH}" \
     || die "Unable to fetch complete XanMod history"
-  [[ "$(git rev-parse FETCH_HEAD)" == "${XANMOD_HEAD}" ]] \
-    || die "XanMod branch moved while complete history was being fetched"
+  [[ "$(git rev-parse HEAD)" == "${XANMOD_HEAD}" ]] \
+    || die "XanMod HEAD changed while complete history was being fetched"
+  [[ "$(git rev-parse --is-shallow-repository)" == "false" ]] \
+    || die "XanMod cache is still shallow after unshallow fetch"
 fi
 [[ "$(git rev-parse --is-shallow-repository)" == "false" ]] \
   || die "XanMod cache is still shallow; refusing incomplete patch generation"
@@ -113,7 +116,6 @@ MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || true)"
 if [[ -z "${MERGE_BASE}" ]]; then
   log_info "Deepening XanMod history to verify the vanilla base ancestry"
   git fetch --deepen=1000 origin \
-    "+refs/heads/${XANMOD_BRANCH}:refs/remotes/origin/${XANMOD_BRANCH}" \
     || die "Unable to deepen XanMod history for base ancestry verification"
   MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || true)"
 fi
