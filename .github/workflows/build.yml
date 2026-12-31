@@ -7,8 +7,14 @@ on:
       - 'scripts/**'
       - 'configs/**'
       - 'Makefile'
+      - '.github/workflows/build.yml'
   pull_request:
     branches: [main]
+    paths:
+      - 'scripts/**'
+      - 'configs/**'
+      - 'Makefile'
+      - '.github/workflows/build.yml'
   workflow_dispatch:
     inputs:
       distro:
