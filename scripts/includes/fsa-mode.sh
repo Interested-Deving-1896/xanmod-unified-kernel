@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 #
-# scripts/includes/fsa-mode.sh — explicit FSA-managed mode detection
+# scripts/includes/fsa-mode.sh — exact FSA repository registration detection
 #
-# A repository is FSA-managed only when its own repository variable
-# FSA_MANAGED is exactly "true". The existence of an owner's
-# fork-sync-all repository, or the identity/ownership of a token, is not
-# evidence that this particular repository is registered with FSA.
+# A consumer is FSA-managed only when both conditions hold:
+#   1. FSA_MANAGED is exactly "true"; and
+#   2. FSA_MANAGED_REPOSITORY exactly matches GITHUB_REPOSITORY.
 #
-# FSA's template synchronizer is responsible for setting FSA_MANAGED=true
-# on registered consumer repositories. Unregistered repositories remain
-# autonomous and retain their local fallback workflows.
+# The second value must be provisioned for the individual registered
+# repository. An owner-level FSA repository, token identity, or broadly
+# inherited FSA_MANAGED flag is not sufficient to register every sibling repo.
+# The canonical FSA control-plane repository is recognized explicitly.
 #
 # Usage:
 #   source scripts/includes/fsa-mode.sh
@@ -19,26 +19,37 @@
 #   fi
 #
 # Environment:
-#   FSA_MANAGED — repository variable; only the exact value "true" enables
-#                 managed mode. Missing/false/other values are autonomous.
+#   FSA_MANAGED              — must be exactly "true".
+#   FSA_MANAGED_REPOSITORY  — exact owner/repository slug registered by FSA.
+#   GITHUB_REPOSITORY       — current owner/repository slug (GitHub Actions).
 #
 # Guard against double-sourcing.
 [[ -n "${_FSA_MODE_LOADED:-}" ]] && return 0
 _FSA_MODE_LOADED=1
 
-# fsa_is_managed: true only for an explicitly registered repository.
 fsa_is_managed() {
-  if [[ "${FSA_MANAGED:-}" == "true" ]]; then
-    echo "[fsa-mode] FSA_MANAGED=true — explicitly registered managed repository" >&2
+  local canonical_owner="${FSA_CANONICAL_OWNER:-Interested-Deving-1896}"
+  local repository="${GITHUB_REPOSITORY:-}"
+  local registered_repository="${FSA_MANAGED_REPOSITORY:-}"
+
+  if [[ "$repository" == "${canonical_owner}/fork-sync-all" ]]; then
+    echo "[fsa-mode] Canonical FSA control plane" >&2
     return 0
   fi
 
-  echo "[fsa-mode] FSA_MANAGED is not true — autonomous mode" >&2
+  if [[ "${FSA_MANAGED:-}" == "true" \
+        && -n "$repository" \
+        && "$registered_repository" == "$repository" ]]; then
+    echo "[fsa-mode] Exact repository registration confirmed: $repository" >&2
+    return 0
+  fi
+
+  echo "[fsa-mode] No exact FSA repository registration for ${repository:-unknown}; autonomous mode" >&2
   return 1
 }
 
 # fsa_should_run_control_plane: true for the canonical control plane and
-# for autonomous downstream repositories; false for registered consumers.
+# autonomous downstream repositories; false for explicitly registered consumers.
 fsa_should_run_control_plane() {
   local canonical_owner="${FSA_CANONICAL_OWNER:-Interested-Deving-1896}"
   local repository="${GITHUB_REPOSITORY:-}"
