@@ -14,7 +14,8 @@ SHELL := /bin/bash
 # ── defaults ──────────────────────────────────────────────────────────────────
 DISTRO         ?= debian
 ARCH           ?= amd64
-XANMOD_BRANCH  ?= main
+XANMOD_BRANCH  ?= 7.3
+export XANMOD_BRANCH
 XANMOD_REPO    ?= https://gitlab.com/xanmod/linux.git
 XANMOD_REPO_FB ?= https://github.com/xanmod/linux.git
 
@@ -101,7 +102,7 @@ all-tier1: ## Build all Tier 1 arches (amd64, arm64) for all distros
 	@for distro in $(DISTROS); do \
 	  for arch in $(TIER1_ARCHES); do \
 	    echo "==> $$distro/$$arch"; \
-	    DISTRO=$$distro ARCH=$$arch bash scripts/build.sh || exit 1; \
+	    DISTRO=$distro ARCH=$arch XANMOD_BRANCH=$(XANMOD_BRANCH) bash scripts/build.sh || exit 1; \
 	  done; \
 	done
 
