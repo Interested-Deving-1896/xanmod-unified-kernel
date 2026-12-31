@@ -116,6 +116,7 @@ jobs:
         id: fsa
         env:
           FSA_MANAGED: ${{ vars.FSA_MANAGED }}
+          FSA_MANAGED_REPOSITORY: ${{ vars.FSA_MANAGED_REPOSITORY }}
         run: |
           source scripts/includes/fsa-mode.sh
           if fsa_is_managed; then
@@ -386,6 +387,8 @@ jobs:
 
   lint-yaml:
     name: Lint YAML config files
+    needs: fsa-check
+    if: needs.fsa-check.outputs.managed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
