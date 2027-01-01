@@ -22,6 +22,8 @@ def test_repaired_workflows_are_valid_yaml():
     workflows = (
         ".github/workflows/shallow-reclone-chromium.yml",
         ".github/workflows/upstream-workflow-proposal.yml",
+        ".github/workflows/gl-storage-scan.yml",
+        ".github/workflows/validate-config.yml",
     )
     for workflow in workflows:
         parsed = yaml.safe_load((ROOT / workflow).read_text(encoding="utf-8"))
