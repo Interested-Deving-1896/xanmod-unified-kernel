@@ -135,8 +135,13 @@ make -j"${JOBS}" \
   ${CROSS_COMPILE:+CROSS_COMPILE="${CROSS_COMPILE}"} \
   "${BUILD_TARGETS[@]}"
 
+# Debian's arm64 header-package rules can inherit the target compiler as
+# HOSTCC from dpkg's cross-build environment. Host helper programs (for example
+# scripts/basic/fixdep) must use the runner's native compiler and libc headers.
 make -j1 \
   ARCH="${KARCH}" \
+  HOSTCC=cc \
+  HOSTCXX=c++ \
   ${CROSS_COMPILE:+CROSS_COMPILE="${CROSS_COMPILE}"} \
   KDEB_PKGVERSION="${KDEB_PKGVERSION}" \
   DPKG_FLAGS="-d" \
