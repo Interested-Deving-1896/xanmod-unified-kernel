@@ -96,6 +96,7 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
             path = ROOT / workflow
             if path.exists():
                 self.assertIn("libc6-dev", path.read_text(encoding="utf-8"))
+                self.assertIn("libc6-dev-arm64-cross", path.read_text(encoding="utf-8"))
 
     def test_patch_application_configures_identity_and_checks_exact_base_tree(self):
         script = (ROOT / "scripts/apply-patches.sh").read_text(encoding="utf-8")
