@@ -15,9 +15,12 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 source "${SCRIPT_DIR}/lib/log.sh"
 
-XANMOD_BRANCH="${XANMOD_BRANCH:-main}"
+XANMOD_BRANCH="${XANMOD_BRANCH:-7.3}"
 XANMOD_REPO="${XANMOD_REPO:-https://gitlab.com/xanmod/linux.git}"
 XANMOD_REPO_FB="${XANMOD_REPO_FB:-https://github.com/xanmod/linux.git}"
+# Stable point-release tags (for example v7.3.11) are maintained separately
+# from the XanMod source remote.
+LINUX_STABLE_REPO="${LINUX_STABLE_REPO:-https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git}"
 
 CACHE_DIR="${CACHE_DIR:-${REPO_ROOT}/.cache}"
 XANMOD_CACHE="${CACHE_DIR}/xanmod-linux"
@@ -34,8 +37,8 @@ clone_or_update() {
   if [[ -d "${dest}/.git" ]]; then
     log_info "Updating XanMod cache from ${url}"
     git -C "${dest}" remote set-url origin "${url}"
-    git -C "${dest}" fetch --depth=200 origin "${branch}" 2>&1 | tail -3
-    git -C "${dest}" checkout -B "${branch}" "origin/${branch}"
+    git -C "${dest}" fetch --prune origin "${branch}"
+    git -C "${dest}" checkout -B "${branch}" FETCH_HEAD
   else
     log_info "Cloning XanMod from ${url} (branch: ${branch})"
     git clone --depth=200 --branch "${branch}" "${url}" "${dest}"
@@ -52,6 +55,26 @@ else
     || die "Both primary and fallback XanMod repos unreachable"
   log_info "Fetched from fallback: ${XANMOD_REPO_FB}"
 fi
+
+# Patch generation must see every parent commit. A shallow boundary inside the
+# range makes git format-patch treat that boundary commit as a root commit,
+# potentially emitting a full-tree patch instead of the commit's real diff.
+XANMOD_HEAD="$(git rev-parse HEAD)"
+if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+  log_info "Fetching complete XanMod history before generating patches"
+  # Use the remote's configured branch refspec. Depth-limited clones can
+  # reject a later explicit ref lookup even though the branch was cloned.
+  git fetch --unshallow --no-tags origin \
+    || die "Unable to fetch complete XanMod history"
+  [[ "$(git rev-parse HEAD)" == "${XANMOD_HEAD}" ]] \
+    || die "XanMod HEAD changed while complete history was being fetched"
+  [[ "$(git rev-parse --is-shallow-repository)" == "false" ]] \
+    || die "XanMod cache is still shallow after unshallow fetch"
+fi
+[[ "$(git rev-parse --is-shallow-repository)" == "false" ]] \
+  || die "XanMod cache is still shallow; refusing incomplete patch generation"
+[[ "$(git rev-parse HEAD)" == "${XANMOD_HEAD}" ]] \
+  || die "XanMod HEAD changed while preparing the complete patch history"
 
 # ── extract kernel version from XanMod Makefile ───────────────────────────────
 log_info "Extracting kernel version"
@@ -70,21 +93,31 @@ XANMOD_VERSION="$(echo "${XANMOD_EXTRAVERSION}" | grep -oP '(?<=xanmod)\d+' || e
 log_info "Kernel version: ${KERNEL_VERSION}, XanMod version: ${XANMOD_VERSION}"
 
 # ── find vanilla base tag ─────────────────────────────────────────────────────
-# XanMod branches are based on vanilla kernel tags (v6.x.y or v6.x)
-# Try exact patch tag first, then minor-only tag
+# Resolve the exact point-release tag from the canonical Linux stable remote.
+# Do not inspect XanMod's local tags or silently fall back to vX.Y: doing so
+# selects the original major-release base and turns every intervening stable
+# update into a generated patch (including unrelated security fixes).
 BASE_TAG="v${KERNEL_VERSION}"
-if ! git tag -l "${BASE_TAG}" | grep -q .; then
-  BASE_TAG="v${KERNEL_VERSION_MAJOR}.${KERNEL_VERSION_MINOR}"
-fi
+log_info "Fetching exact canonical vanilla base tag ${BASE_TAG} from ${LINUX_STABLE_REPO}"
+git fetch --no-tags --depth=1 "${LINUX_STABLE_REPO}" \
+  "+refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}" \
+  || die "Unable to fetch exact canonical Linux stable tag ${BASE_TAG}; refusing a broader or approximate base"
+BASE_COMMIT="$(git rev-parse --verify "${BASE_TAG}^{commit}" 2>/dev/null)" \
+  || die "Fetched base tag ${BASE_TAG} does not resolve to a commit"
 
-if git tag -l "${BASE_TAG}" | grep -q .; then
-  log_info "Found base tag: ${BASE_TAG}"
-  MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || git rev-parse "${BASE_TAG}")"
-else
-  # No tag available in shallow clone — use the oldest commit in the shallow history
-  log_warn "Base tag ${BASE_TAG} not in shallow clone — using oldest reachable commit"
-  MERGE_BASE="$(git log --oneline | tail -1 | awk '{print $1}')"
+# Require XanMod HEAD to descend directly from the selected vanilla tag. A
+# shallow clone may need additional ancestry before Git can prove that relation.
+MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || true)"
+if [[ -z "${MERGE_BASE}" ]]; then
+  log_info "Deepening XanMod history to verify the vanilla base ancestry"
+  git fetch --deepen=1000 origin \
+    || die "Unable to deepen XanMod history for base ancestry verification"
+  MERGE_BASE="$(git merge-base HEAD "${BASE_TAG}" 2>/dev/null || true)"
 fi
+[[ -n "${MERGE_BASE}" ]] \
+  || die "No common ancestor found between XanMod HEAD and ${BASE_TAG}"
+[[ "${MERGE_BASE}" == "${BASE_COMMIT}" ]] \
+  || die "XanMod merge base ${MERGE_BASE} does not equal canonical vanilla tag ${BASE_COMMIT}"
 
 # ── generate patch series ─────────────────────────────────────────────────────
 log_info "Generating patch series from ${MERGE_BASE:0:12} to HEAD"
@@ -106,6 +139,8 @@ xanmod_branch=${XANMOD_BRANCH}
 kernel_version=${KERNEL_VERSION}
 xanmod_version=${XANMOD_VERSION}
 base_tag=${BASE_TAG}
+base_tag_source=${LINUX_STABLE_REPO}
+base_commit=${BASE_COMMIT}
 merge_base=${MERGE_BASE}
 patch_count=${PATCH_COUNT}
 generated_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")

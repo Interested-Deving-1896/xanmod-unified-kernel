@@ -65,52 +65,57 @@ clone_base_repo() {
 # ── fallback: fetch vanilla kernel tarball ────────────────────────────────────
 fetch_vanilla_fallback() {
   local dest="$1"
-
-  # Read target version from XanMod VERSION file if available
   local version_file="${REPO_ROOT}/patches/VERSION"
-  if [[ -f "${version_file}" ]]; then
-    KERNEL_VERSION="$(grep kernel_version "${version_file}" | cut -d= -f2)"
-  else
-    # Default to a known-good version; will be overridden by fetch-patches
-    KERNEL_VERSION="${KERNEL_VERSION:-6.12.0}"
-  fi
 
-  local major_minor="${KERNEL_VERSION%.*}"
-  local major="${KERNEL_VERSION%%.*}"
-  local tarball_url="https://cdn.kernel.org/pub/linux/kernel/v${major}.x/linux-${KERNEL_VERSION}.tar.xz"
-  local tarball_cache="${CACHE_DIR}/linux-${KERNEL_VERSION}.tar.xz"
+  # fetch-patches.sh must run first so the exact XanMod base is known.
+  [[ -f "${version_file}" ]] || die "Missing ${version_file}; fetch the XanMod patch metadata before fetching the base tree"
 
-  log_info "Fetching vanilla kernel ${KERNEL_VERSION} from kernel.org"
+  local KERNEL_VERSION
+  local BASE_TAG
+  local BASE_COMMIT
+  KERNEL_VERSION="$(grep -m1 '^kernel_version=' "${version_file}" | cut -d= -f2)"
+  BASE_TAG="$(grep -m1 '^base_tag=' "${version_file}" | cut -d= -f2)"
+  BASE_COMMIT="$(grep -m1 '^base_commit=' "${version_file}" | cut -d= -f2)"
+  local stable_repo="${LINUX_STABLE_REPO:-https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git}"
 
-  if [[ ! -f "${tarball_cache}" ]]; then
-    curl -fL --progress-bar "${tarball_url}" -o "${tarball_cache}" \
-      || die "Failed to download ${tarball_url}"
-  else
-    log_info "Using cached tarball: ${tarball_cache}"
-  fi
+  [[ -n "${KERNEL_VERSION}" && -n "${BASE_TAG}" && -n "${BASE_COMMIT}" ]] \
+    || die "VERSION metadata must include kernel_version, base_tag, and base_commit"
 
-  log_info "Extracting to ${dest}"
+  log_info "Fetching vanilla kernel ${KERNEL_VERSION} (${BASE_TAG}) from ${stable_repo}"
   mkdir -p "${dest}"
-  tar -xf "${tarball_cache}" --strip-components=1 -C "${dest}"
+  git clone --quiet --depth=1 --branch "${BASE_TAG}" "${stable_repo}" "${dest}" \
+    || die "Failed to clone canonical Linux stable tag ${BASE_TAG}"
+
+  local actual_commit
+  actual_commit="$(git -C "${dest}" rev-parse HEAD)"
+  [[ "${actual_commit}" == "${BASE_COMMIT}" ]] \
+    || die "Fetched base commit ${actual_commit} does not match pinned ${BASE_COMMIT}"
 }
 
 # ── main ──────────────────────────────────────────────────────────────────────
-log_step "fetch-base" "Resolving source tree for ${DISTRO}/${ARCH}"
+log_step "fetch-base" "Resolving pinned vanilla source tree for ${DISTRO}/${ARCH}"
 
-if [[ -d "${SRC_DIR}/.git" ]] || [[ -f "${SRC_DIR}/Makefile" ]]; then
-  log_info "Source tree already present at ${SRC_DIR} — skipping fetch"
-  exit 0
+# A READY sentinel only proves that a per-distro repository contains files; it
+# does not prove that its source tree is the exact vanilla commit required by
+# this XanMod patch series. Never substitute an unverified base repository.
+version_file="${REPO_ROOT}/patches/VERSION"
+[[ -f "${version_file}" ]] || die "Missing ${version_file}; run fetch-patches.sh first"
+expected_commit="$(grep -m1 '^base_commit=' "${version_file}" | cut -d= -f2)"
+[[ -n "${expected_commit}" ]] || die "VERSION metadata is missing base_commit"
+
+if [[ -d "${SRC_DIR}/.git" ]]; then
+  actual_commit="$(git -C "${SRC_DIR}" rev-parse HEAD 2>/dev/null || true)"
+  if [[ "${actual_commit}" == "${expected_commit}" ]]; then
+    log_info "Pinned vanilla source already present at ${SRC_DIR} (${expected_commit})"
+    exit 0
+  fi
+  die "Existing source tree at ${SRC_DIR} is not the pinned vanilla commit (expected ${expected_commit}, found ${actual_commit:-unknown}); refusing to apply XanMod patches to an unverified tree"
 fi
 
-log_info "Checking base repo: ${BASE_REPO_NAME}"
-
-if check_base_repo_ready "${BASE_REPO_URL}"; then
-  log_info "Base repo is ready — cloning ${BASE_REPO_URL}"
-  clone_base_repo "${BASE_REPO_URL}" "${SRC_DIR}"
-  log_info "Source tree from base repo: ${SRC_DIR}"
-else
-  log_warn "Base repo '${BASE_REPO_NAME}' not yet populated (READY sentinel missing)"
-  log_info "Falling back to vanilla kernel tarball"
-  fetch_vanilla_fallback "${SRC_DIR}"
-  log_info "Source tree from kernel.org: ${SRC_DIR}"
+if [[ -e "${SRC_DIR}" ]]; then
+  die "Existing source path ${SRC_DIR} is not a verified Git checkout; refusing to reuse it"
 fi
+
+log_info "Fetching only the canonical, commit-pinned Linux stable source"
+fetch_vanilla_fallback "${SRC_DIR}"
+log_info "Verified pinned vanilla source tree: ${SRC_DIR} (${expected_commit})"

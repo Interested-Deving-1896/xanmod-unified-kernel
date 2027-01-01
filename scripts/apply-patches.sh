@@ -32,6 +32,12 @@ fi
 
 cd "${SRC_DIR}"
 
+# git am creates commits even when the source tree was cloned from the
+# canonical stable repository. Hosted runners may not have an identity set;
+# configure a deterministic, repository-local identity for patch application.
+git config user.email "build@xanmod-unified-kernel"
+git config user.name "xanmod-unified-kernel build"
+
 # Initialise a git repo in the source tree if not already one
 # (vanilla tarball extractions won't have .git)
 if [[ ! -d ".git" ]]; then
@@ -50,9 +56,17 @@ if git log --oneline --grep="${MARKER}" | grep -q .; then
   exit 0
 fi
 
-# Apply patches
-log_info "Running git am on ${PATCH_COUNT} patches"
-git am --no-gpg-sign "${PATCHES_DIR}"/*.patch
+# Apply patches in the same lexical order as the generated series. Applying
+# one mail file per invocation preserves commit order while making the exact
+# failing patch and its byte size visible in hosted logs. Do not skip failures:
+# the series is an ordered, integrity-sensitive upstream patch set.
+log_info "Applying ${PATCH_COUNT} patches individually (fail-fast)"
+for patch_file in "${PATCH_FILES[@]}"; do
+  patch_name="$(basename "${patch_file}")"
+  patch_bytes="$(wc -c < "${patch_file}" | tr -d '[:space:]')"
+  log_info "Applying ${patch_name} (${patch_bytes} bytes)"
+  git am --no-gpg-sign "${patch_file}"
+done
 
 # Write marker commit so we can detect re-runs
 git commit --allow-empty -q -m "${MARKER}: $(cat "${PATCHES_DIR}/VERSION" 2>/dev/null | grep kernel_version | cut -d= -f2)"
