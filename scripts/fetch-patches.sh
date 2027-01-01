@@ -93,20 +93,15 @@ XANMOD_VERSION="$(echo "${XANMOD_EXTRAVERSION}" | grep -oP '(?<=xanmod)\d+' || e
 log_info "Kernel version: ${KERNEL_VERSION}, XanMod version: ${XANMOD_VERSION}"
 
 # ── find vanilla base tag ─────────────────────────────────────────────────────
-# XanMod branches are based on vanilla kernel tags (v6.x.y or v6.x)
-# Try exact patch tag first, then minor-only tag
+# Resolve the exact point-release tag from the canonical Linux stable remote.
+# Do not inspect XanMod's local tags or silently fall back to vX.Y: doing so
+# selects the original major-release base and turns every intervening stable
+# update into a generated patch (including unrelated security fixes).
 BASE_TAG="v${KERNEL_VERSION}"
-if ! git tag -l "${BASE_TAG}" | grep -q .; then
-  BASE_TAG="v${KERNEL_VERSION_MAJOR}.${KERNEL_VERSION_MINOR}"
-fi
-
-# Fetch the canonical vanilla stable tag explicitly. XanMod's remote does not
-# necessarily publish the corresponding upstream Linux stable tags.
-log_info "Fetching canonical vanilla base tag ${BASE_TAG} from ${LINUX_STABLE_REPO}"
+log_info "Fetching exact canonical vanilla base tag ${BASE_TAG} from ${LINUX_STABLE_REPO}"
 git fetch --no-tags --depth=1 "${LINUX_STABLE_REPO}" \
   "+refs/tags/${BASE_TAG}:refs/tags/${BASE_TAG}" \
-  || die "Unable to fetch canonical Linux stable tag ${BASE_TAG}"
-
+  || die "Unable to fetch exact canonical Linux stable tag ${BASE_TAG}; refusing a broader or approximate base"
 BASE_COMMIT="$(git rev-parse --verify "${BASE_TAG}^{commit}" 2>/dev/null)" \
   || die "Fetched base tag ${BASE_TAG} does not resolve to a commit"
 
