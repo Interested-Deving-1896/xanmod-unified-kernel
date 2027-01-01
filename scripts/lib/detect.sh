@@ -5,17 +5,17 @@
 # Maps Debian arch names to Linux ARCH= values used by the kernel build system.
 karch_for() {
   case "$1" in
-    amd64)   echo "x86_64"   ;;
-    arm64)   echo "arm64"    ;;
-    armhf)   echo "arm"      ;;
-    armel)   echo "arm"      ;;
-    i686)    echo "i386"     ;;
-    ppc64el) echo "powerpc"  ;;
-    s390x)   echo "s390"     ;;
-    riscv64) echo "riscv"    ;;
-    mips64el)echo "mips"     ;;
-    loong64) echo "loongarch";;
-    *)       echo "$1"       ;;  # pass through unknown arches
+    amd64)   echo "x86"       ;;
+    arm64)   echo "arm64"     ;;
+    armhf)   echo "arm"       ;;
+    armel)   echo "arm"       ;;
+    i686)    echo "i386"      ;;
+    ppc64el) echo "powerpc"   ;;
+    s390x)   echo "s390"      ;;
+    riscv64) echo "riscv"     ;;
+    mips64el)echo "mips"      ;;
+    loong64) echo "loongarch" ;;
+    *)       echo "$1"        ;;  # pass through unknown arches
   esac
 }
 
@@ -23,17 +23,17 @@ karch_for() {
 # Returns the CROSS_COMPILE prefix for the given arch.
 cross_compile_for() {
   case "$1" in
-    amd64)   echo "x86_64-linux-gnu-"      ;;
-    arm64)   echo "aarch64-linux-gnu-"     ;;
-    armhf)   echo "arm-linux-gnueabihf-"   ;;
-    armel)   echo "arm-linux-gnueabi-"     ;;
-    i686)    echo "i686-linux-gnu-"        ;;
-    ppc64el) echo "powerpc64le-linux-gnu-" ;;
-    s390x)   echo "s390x-linux-gnu-"       ;;
-    riscv64) echo "riscv64-linux-gnu-"     ;;
-    mips64el)echo "mips64el-linux-gnuabi64-";;
-    loong64) echo "loongarch64-linux-gnu-" ;;
-    *)       echo ""                       ;;
+    amd64)   echo "x86_64-linux-gnu-"       ;;
+    arm64)   echo "aarch64-linux-gnu-"      ;;
+    armhf)   echo "arm-linux-gnueabihf-"    ;;
+    armel)   echo "arm-linux-gnueabi-"      ;;
+    i686)    echo "i686-linux-gnu-"         ;;
+    ppc64el) echo "powerpc64le-linux-gnu-"  ;;
+    s390x)   echo "s390x-linux-gnu-"        ;;
+    riscv64) echo "riscv64-linux-gnu-"       ;;
+    mips64el)echo "mips64el-linux-gnuabi64-" ;;
+    loong64) echo "loongarch64-linux-gnu-"  ;;
+    *)       echo ""                        ;;
   esac
 }
 
@@ -45,7 +45,7 @@ host_arch() {
 # detect_distro — returns the distro ID from /etc/os-release
 detect_distro() {
   if [[ -f /etc/os-release ]]; then
-    # shellcheck disable=SC1091
+    # shellcheck source=/dev/null
     source /etc/os-release
     echo "${ID:-unknown}"
   else
@@ -54,7 +54,7 @@ detect_distro() {
 }
 
 # cross_compiler_pkg <deb-arch>
-# Returns the apt package name for the cross-compiler toolchain.
+# Returns the apt package name for the given arch.
 cross_compiler_pkg() {
   case "$1" in
     arm64)   echo "gcc-aarch64-linux-gnu"          ;;

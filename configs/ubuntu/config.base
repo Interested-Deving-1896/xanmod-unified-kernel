@@ -1,4 +1,8 @@
 # Ubuntu base config fragments for xanmod-unified-kernel
+# Applied after the architecture defconfig and before XanMod-specific options.
+
+# Keep loadable kernel modules available for distro drivers and integrations.
+CONFIG_MODULES=y
 
 CONFIG_LOCALVERSION=""
 CONFIG_LOCALVERSION_AUTO=n

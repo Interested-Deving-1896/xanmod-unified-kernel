@@ -6,7 +6,7 @@ on:
       xanmod_branch:
         description: 'XanMod branch to build from'
         required: true
-        default: 'main'
+        default: '7.3'
       tier:
         description: 'Which tier to build and release'
         required: true
@@ -46,7 +46,7 @@ jobs:
           - { distro: debian,  arch: i686,    tier: tier3 }
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Skip if tier not selected
         id: tier_check
@@ -64,7 +64,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            build-essential bc bison flex libssl-dev libelf-dev \
+            build-essential libc6-dev libc6-dev-arm64-cross bc bison flex libssl-dev libelf-dev \
             dwarves debhelper dpkg-dev fakeroot rsync git \
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf \
             gcc-arm-linux-gnueabi gcc-riscv64-linux-gnu \

@@ -9,7 +9,7 @@ on:
       xanmod_branch:
         description: 'XanMod branch to watch'
         required: false
-        default: 'main'
+        default: '7.3'
 
 jobs:
   check-upstream:
@@ -26,7 +26,7 @@ jobs:
       - name: Check upstream XanMod HEAD
         id: check
         env:
-          XANMOD_BRANCH: ${{ inputs.xanmod_branch || 'main' }}
+          XANMOD_BRANCH: ${{ inputs.xanmod_branch || '7.3' }}
         run: |
           UPSTREAM_SHA="$(git ls-remote https://gitlab.com/xanmod/linux.git \
             "refs/heads/${XANMOD_BRANCH}" | awk '{print $1}')"
@@ -67,7 +67,7 @@ jobs:
 
       - name: Update upstream SHA state
         env:
-          XANMOD_BRANCH: ${{ inputs.xanmod_branch || 'main' }}
+          XANMOD_BRANCH: ${{ inputs.xanmod_branch || '7.3' }}
           UPSTREAM_SHA: ${{ needs.check-upstream.outputs.upstream_sha }}
         run: |
           mkdir -p .cache
@@ -83,5 +83,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh workflow run release.yml \
-            --field xanmod_branch="${{ inputs.xanmod_branch || 'main' }}" \
+            --field xanmod_branch="${{ inputs.xanmod_branch || '7.3' }}" \
             --field tier=tier1

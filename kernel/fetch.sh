@@ -24,10 +24,10 @@ GITLAB_API="https://gitlab.com/api/v4/projects/xanmod%2Flinux/repository/branche
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/src"
 
 # ── Hardcoded fallbacks (used when API is unavailable or XANMOD_NO_API=1) ────
-# Update these when XanMod cuts a new release series.
+# Last verified 2026-12-27 against xanmod/linux: 7.3 (MAIN/EDGE), 6.18 (LTS), 6.18-rt (RT). Update when upstream branches change.
 declare -A BRANCH_FALLBACK=(
-  [MAIN]="6.19"
-  [EDGE]="6.19"
+  [MAIN]="7.3"
+  [EDGE]="7.3"
   [LTS]="6.18"
   [RT]="6.18-rt"
 )

@@ -26,8 +26,12 @@ on:
       xanmod_branch:
         description: 'XanMod branch'
         required: false
-        default: 'master'  # Changed from 'main' to 'master'
+        default: '7.3'  # Last verified official XanMod branch (2026-12-27)
         
+concurrency:
+  group: xanmod-build-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 env:
   GITHUB_ORG: Interested-Deving-1896
 
@@ -47,13 +51,13 @@ jobs:
             arch: arm64
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Install build dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            build-essential bc bison flex libssl-dev libelf-dev \
+            build-essential libc6-dev libc6-dev-arm64-cross bc bison flex libssl-dev libelf-dev \
             dwarves debhelper dpkg-dev fakeroot rsync git \
             gcc-aarch64-linux-gnu
 
@@ -61,7 +65,7 @@ jobs:
         env:
           DISTRO: ${{ matrix.distro }}
           ARCH: ${{ matrix.arch }}
-          XANMOD_BRANCH: ${{ inputs.xanmod_branch || 'master' }}  # Changed from 'main' to 'master'
+          XANMOD_BRANCH: ${{ inputs.xanmod_branch || '7.3' }}
           SKIP_OCI: '1'
           SKIP_RELEASE: '1'
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -79,13 +83,13 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'workflow_dispatch'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Install build dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            build-essential bc bison flex libssl-dev libelf-dev \
+            build-essential libc6-dev libc6-dev-arm64-cross bc bison flex libssl-dev libelf-dev \
             dwarves debhelper dpkg-dev fakeroot rsync git \
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf \
             gcc-riscv64-linux-gnu gcc-s390x-linux-gnu
@@ -94,7 +98,7 @@ jobs:
         env:
           DISTRO: ${{ inputs.distro }}
           ARCH: ${{ inputs.arch }}
-          XANMOD_BRANCH: ${{ inputs.xanmod_branch || 'master' }}  # Changed from 'main' to 'master'
+          XANMOD_BRANCH: ${{ inputs.xanmod_branch || '7.3' }}
           SKIP_OCI: '1'
           SKIP_RELEASE: '1'
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
