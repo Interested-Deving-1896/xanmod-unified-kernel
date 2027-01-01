@@ -70,6 +70,9 @@ class XanModSourceBranchFallbackTests(unittest.TestCase):
         self.assertLess(parallel_build, build_targets)
         self.assertLess(build_targets, serial_package)
         self.assertLess(serial_package, package_target)
+        self.assertIn("HOSTCC=cc", script)
+        self.assertIn("HOSTCXX=c++", script)
+        self.assertIn("must use the runner's native compiler and libc headers", script)
         self.assertIn("dtbs_install", script)
         self.assertIn("whose per-file install -D rules can", script)
 
