@@ -138,10 +138,16 @@ make -j"${JOBS}" \
 # Debian's arm64 header-package rules can inherit the target compiler as
 # HOSTCC from dpkg's cross-build environment. Host helper programs (for example
 # scripts/basic/fixdep) must use the runner's native compiler and libc headers.
+# The host OpenSSL development headers are installed in Debian's multiarch
+# include directory (for example /usr/include/x86_64-linux-gnu/openssl).
+# Header-package signing helpers are host programs even for arm64 target builds;
+# pass that host include directory explicitly so sign-file can find opensslconf.h.
+HOST_MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH)"
 make -j1 \
   ARCH="${KARCH}" \
   HOSTCC=cc \
   HOSTCXX=c++ \
+  HOSTCFLAGS="-I/usr/include/${HOST_MULTIARCH}" \
   ${CROSS_COMPILE:+CROSS_COMPILE="${CROSS_COMPILE}"} \
   KDEB_PKGVERSION="${KDEB_PKGVERSION}" \
   DPKG_FLAGS="-d" \
